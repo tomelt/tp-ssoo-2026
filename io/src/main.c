@@ -3,6 +3,8 @@
 #include <string.h>
 #include <readline/readline.h>
 
+t_config* ioConfig;
+
 int main(int argc, char* argv[]) {
     //saludar("io");
 
@@ -157,6 +159,9 @@ void terminar_programa(int conexion, t_log* logger, t_config* config)
 
 	liberar_conexion(conexion);
     
+    saludar("io");
+
 
     return 0;
 }
+

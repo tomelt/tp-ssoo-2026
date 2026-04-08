@@ -1,7 +1,6 @@
 #include <utils/hello.h>
-#include<commons/log.h>
-#include<commons/config.h>
-#include<utils/sockets/sockets.h>
+
+t_config* schedulerConfig;
 
 int main(int argc, char* argv[]) {
     //saludar("kernel_scheduler");
@@ -44,6 +43,10 @@ int main(int argc, char* argv[]) {
 
 void iterator(char* value) {
 	log_info(logger,"%s", value);
+    saludar("kernel_scheduler");
+
+    
+    
     return 0;
 }
 
