@@ -63,3 +63,4 @@ int esperar_cliente(t_log* logger, char* name, int socket_server) {
     }
     return socket_cliente;
 }
+
