@@ -1,77 +1,31 @@
 #include <utils/hello.h>
+#include <utils/iniciar/iniciar.h>
+#include <cargarConfig/cargarConfig.h>
+#include <utils/sockets/sockets.h>
 
 t_config* schedulerConfig;
+configValor valoresScheduler;
 
 int main(int argc, char* argv[]) {
-    //saludar("kernel_scheduler");
 
-    logger = iniciar_logger();
+	schedulerConfig = iniciarConfig("kernelScheduler.config");
+    copiarConfig();
 
-    t_config* config = iniciar_config();
-
-	char* puerto = config_get_string_value(config, "PUERTO_SCHEDULER");
-
-    log_info(logger, "PUERTO de la config %s ", puerto);
-
-	int kernel_scheduler_server = iniciar_servidor(puerto);
-
-	log_info(logger, "KERNEL listo para recibir al IO");
-	int kernel_scheduler_cliente = esperar_cliente(kernel_scheduler_server);
-
-	t_list* lista;
-	while (1) {
-		int cod_op = recibir_operacion(kernel_scheduler_cliente);
-		switch (cod_op) {
-		case MENSAJE:
-			recibir_mensaje(kernel_scheduler_cliente);
-			break;
-		/*case PAQUETE:
-			lista = recibir_paquete(cliente_fd);
-			log_info(logger, "Me llegaron los siguientes valores:\n");              // PAQUETES
-			list_iterate(lista, (void*) iterator);
-			break;*/
-		case -1:
-			log_error(logger, "el IO se desconecto. Terminando KERNEL");
-			return EXIT_FAILURE;
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}
-	return EXIT_SUCCESS;
-}
-
-void iterator(char* value) {
-	log_info(logger,"%s", value);
-    saludar("kernel_scheduler");
-
-    
-    
-    return 0;
-}
+	t_log* loggerScheduler = iniciarLog("kernel_scheduler.log", "LogKernelScheduler", valoresScheduler.log_level);
+    log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
 
 
+	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, valoresScheduler.puertoMemoria);
 
-t_log* iniciar_logger(void)
-{
-	t_log* nuevo_logger = log_create("kernel.log", "KERNELSCHEDULER_LOGGER", 1, LOG_LEVEL_DEBUG) ;
+	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
 
-	if(nuevo_logger == NULL){
-		perror("error con el log");
-		exit(EXIT_FAILURE);
+	while(1){
+		int socket_cliente = esperar_cliente(loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
+		
 	}
 
-	return nuevo_logger ;
+	return 0;
 }
 
-t_config* iniciar_config(void)
-{
-	t_config* nuevo_config = config_create("kernelScheduler.config");
 
-	if(nuevo_config == NULL){
-		perror("error con el config");
-		exit(EXIT_FAILURE);
-	}
 
-	return nuevo_config;
-}
