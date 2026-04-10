@@ -18,7 +18,7 @@ int iniciar_cliente(char* ip, char* puerto) {
     socket_cliente = socket(server_info->ai_family, server_info->ai_socktype, server_info->ai_protocol);
 
 
-    if(connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen)){
+    if (connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen)) {
         perror("Error en connect");
         exit(EXIT_FAILURE);
     }

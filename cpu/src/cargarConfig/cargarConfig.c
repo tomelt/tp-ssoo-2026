@@ -20,10 +20,20 @@ char* puertoScheduler(){
     return config_get_string_value(cpuConfig, "PUERTO_SCHEDULER");
 }
 
+char* ip_kernel_memory() {
+    return config_get_string_value(cpuConfig, "IP_KERNEL_MEMORY");
+}
+
+char* puerto_kernel_memory() {
+    return config_get_string_value(cpuConfig, "PUERTO_KERNEL_MEMORY");
+}
+
 void copiarConfig(){
     valoresCpu.log_level = logLevel();
     valoresCpu.ipMemoria = ipMemoria();
     valoresCpu.puertoMemoria = puertoMemoria();
     valoresCpu.ipScheduler = ipScheduler();
-    valoresCpu.puertoScheduler = puertoScheduler();    
+    valoresCpu.puertoScheduler = puertoScheduler();
+    valoresCpu.ip_kernel_memory = ip_kernel_memory();
+    valoresCpu.puerto_kernel_memory = puerto_kernel_memory();
 }

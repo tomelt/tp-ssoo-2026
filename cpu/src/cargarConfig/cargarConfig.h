@@ -14,6 +14,8 @@ typedef struct
     char* puertoMemoria;
     char* ipScheduler;
     char* puertoScheduler;
+    char* ip_kernel_memory;
+    char* puerto_kernel_memory;
 } configValor;
 
 extern t_config* cpuConfig;
@@ -24,6 +26,8 @@ char* ipMemoria();
 char* puertoMemoria();
 char* ipScheduler();
 char* puertoScheduler();
+char* ip_kernel_memory();
+char* puerto_kernel_memory();
 void copiarConfig();
 
 #endif
