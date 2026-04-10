@@ -52,7 +52,7 @@ int main(int argc, char* argv[]) {
 
     t_paquete* paqueteHandshakeKS = crear_paquete(handIo);
     t_buffer* bufferPaquete;
-    adherir_buffer(paqueteHandshakeKS, sizeof(t_handshake));
+    adherir_buffer(paqueteHandshakeKS, sizeof(t_modulos)+sizeof(int32_t));
     agregar_a_buffer(bufferPaquete, &(handshakeConKS),sizeof(t_handshake));
     serializar_paquete(paqueteHandshakeKS, sizeof(paqueteHandshakeKS));
     enviar_paquete(paqueteHandshakeKS, socketScheduler);

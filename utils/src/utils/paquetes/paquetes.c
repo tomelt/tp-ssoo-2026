@@ -62,15 +62,15 @@ char* buffer_leer_string(t_buffer* buffer, uint32_t longitud) {
     return data;
 }
 
-void* serializar_paquete(t_paquete* paquete, int bytes)
+void* serializar_paquete(t_paquete* paquete, uint32_t bytes)
 {
     void * magic = malloc(bytes);
     int desplazamiento = 0;
 
-    memcpy(magic + desplazamiento, &(paquete->opcode), sizeof(int));
-    desplazamiento+= sizeof(int);
-    memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(int));
-    desplazamiento+= sizeof(int);
+    memcpy(magic + desplazamiento, &(paquete->opcode), sizeof(uint32_t));
+    desplazamiento+= sizeof(uint32_t);
+    memcpy(magic + desplazamiento, &(paquete->buffer->size), sizeof(uint32_t));
+    desplazamiento+= sizeof(uint32_t);
     memcpy(magic + desplazamiento, paquete->buffer->stream, paquete->buffer->size);
     desplazamiento+= paquete->buffer->size;
 
@@ -95,7 +95,7 @@ void deserializar_paquete(int socket, t_log* logger){
     recv(socket, &(paquete->opcode), sizeof(t_opcode), MSG_WAITALL);
     recv(socket, &(paquete->buffer->size), sizeof(unsigned int), MSG_WAITALL);
     paquete->buffer->stream = malloc(paquete->buffer->size);
-    recv(socket, paquete->buffer->stream, paquete->buffer->size, 0);
+    recv(socket, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
 
     // Ahora en función del código recibido procedemos a deserializar el resto
     switch(paquete->opcode) {
