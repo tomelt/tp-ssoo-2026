@@ -36,6 +36,21 @@ typedef struct {
     t_buffer* buffer;
 } t_paquete;
 
+
+typedef enum {
+    KERNEL_SCHEDULER,
+    KERNEL_MEMORY,
+    CPU,
+    MEMORY_STICK,
+    SWAP,
+    IO
+} t_modulos;
+
+typedef struct {
+    t_modulos modulo;
+    int32_t id;
+} t_handshake;
+
 t_paquete* crear_paquete(t_opcode);
 void adherir_buffer(t_paquete*, unsigned int);
 void agregar_a_buffer(t_buffer*, void*, unsigned int);

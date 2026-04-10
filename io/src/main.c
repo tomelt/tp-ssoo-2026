@@ -21,11 +21,19 @@ int main(int argc, char* argv[]) {
     t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo.log_level);
     log_info(loggerIo, "## IO iniciado correctamente");
 
-    int socket_scheduler = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);\
+    int socketScheduler = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);
+    
+    if(socketScheduler == NULL){
+        log_error(loggerIo, "## No se pudo conectar al Kernel Scheduler");
+        exit(EXIT_FAILURE);
+    }
+    
     log_info(loggerIo, "## Conectado a Kernel Scheduler");
 
-    aux_bytes = send(socket_scheduler, &handshake, sizeof(int32_t), 0);
-    aux_bytes = recv(socket_scheduler, &handshake_result, sizeof(int32_t), MSG_WAITALL);
+    /*
+
+    aux_bytes = send(socketScheduler, &handshake, sizeof(int32_t), 0);
+    aux_bytes = recv(socketScheduler, &handshake_result, sizeof(int32_t), MSG_WAITALL);
 
     if (handshake_result) {
         log_info(loggerIo, "Conexion correcta");
@@ -33,17 +41,26 @@ int main(int argc, char* argv[]) {
         log_error(loggerIo, "Conexion fallida");
     }
     
-    /*
-    t_handshake handIO = HAND_IO;
-    t_handshake resultado;
-
-    t_paquete* paqueteHandshakeConKS = crear_paquete(IO_HANDSHAKE); 
-    adherir_buffer(paqueteHandshakeConKS, sizeof("io"));
-    buffer_agregar_string(paqueteHandshakeConKS, sizeof("io"), "io");
-    serializar_paquete(paqueteHandshakeConKS, sizeof(paqueteHandshakeConKS));
-    enviar_paquete(paqueteHandshakeConKS, socket_scheduler);
-
-    recv(socket_scheduler, &resultado, sizeof(t_handshake), MSG_WAITALL);
     */
+
+    
+    t_opcode handIo = IO_HANDSHAKE;
+    t_handshake handshakeConKS;
+    handshakeConKS.modulo = IO;
+    handshakeConKS.id = 1;
+    int resultado;
+
+    t_paquete* paqueteHandshakeKS = crear_paquete(handIo);
+    t_buffer* bufferPaquete;
+    adherir_buffer(paqueteHandshakeKS, sizeof(t_handshake));
+    agregar_a_buffer(bufferPaquete, &(handshakeConKS),sizeof(t_handshake));
+    serializar_paquete(paqueteHandshakeKS, sizeof(paqueteHandshakeKS));
+    enviar_paquete(paqueteHandshakeKS, socketScheduler);
+
+    aux_bytes = recv(socketScheduler, &resultado, sizeof(t_handshake), MSG_WAITALL);
+    
+    if(resultado == 0){
+        log_info(loggerIo, "Handshake con KS exitoso");
+    }
 }
 

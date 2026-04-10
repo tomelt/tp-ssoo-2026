@@ -57,7 +57,7 @@ uint8_t buffer_leer_uint8(t_buffer* buffer) {
 
 char* buffer_leer_string(t_buffer* buffer, uint32_t longitud) {
     char* data = malloc(longitud);
-    leer_de_buffer(buffer, &data, longitud);
+    leer_de_buffer(buffer, data, longitud);
 
     return data;
 }
@@ -88,14 +88,6 @@ void enviar_paquete(t_paquete* paquete, int socket_cliente)
     eliminar_paquete(paquete);
 }
 
-void eliminar_paquete(t_paquete* paquete)
-{
-    free(paquete->buffer->stream);
-    free(paquete->buffer);
-    free(paquete);
-}
-
-
 void deserializar_paquete(int socket, t_log* logger){
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer));
@@ -108,9 +100,11 @@ void deserializar_paquete(int socket, t_log* logger){
     // Ahora en función del código recibido procedemos a deserializar el resto
     switch(paquete->opcode) {
     case IO_HANDSHAKE:
-        char* mensaje = buffer_leer_string(paquete->buffer, sizeof(char)*5);
-        log_info(logger, "## Se ha conectado %s", mensaje);
-        free(mensaje);
+        t_handshake handshake;
+        leer_de_buffer(paquete->buffer, &(handshake.modulo), sizeof(t_modulos));
+        leer_de_buffer(paquete->buffer, &(handshake.id), sizeof(int32_t));
+        log_info(logger, "##IO con PID <%d> se ha conectado", handshake.id);
+        eliminar_paquete(paquete);
         break;
     }
 }
@@ -122,4 +116,11 @@ void eliminar_buffer(t_buffer* un_buffer)
         free(un_buffer->stream);
     }
     free(un_buffer);
+}
+
+void eliminar_paquete(t_paquete* paquete)
+{
+    free(paquete->buffer->stream);
+    free(paquete->buffer);
+    free(paquete);
 }

@@ -7,6 +7,16 @@
 t_config* schedulerConfig;
 configValor valoresScheduler;
 
+typedef enum {
+	NEW,
+	READY,
+	SUSP_READY,
+	EXEC,
+	BLOCK,
+	SUSP_BLOCK,
+	EXIT
+} t_estado_proc;
+
 int main(int argc, char* argv[]) {
 	size_t aux_bytes;
 
@@ -19,6 +29,7 @@ int main(int argc, char* argv[]) {
 	t_log* loggerScheduler = iniciarLog("kernel_scheduler.log", "LogKernelScheduler", valoresScheduler.log_level);
     log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
 
+	//HANDSHAKE CON KERNEL MEMORY
 
 	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, valoresScheduler.puertoMemoria);
 
@@ -31,8 +42,11 @@ int main(int argc, char* argv[]) {
 		log_info(loggerScheduler, "Conexion fallida");
 	}
 
+	//HANDSHAKE CON IO
+
 	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
 
+	/*
 	while(1){
 		int32_t handshake = 0;
 		int32_t result_ok = 1;
@@ -42,12 +56,28 @@ int main(int argc, char* argv[]) {
 
 		aux_bytes = recv(socket_cliente, &handshake, sizeof(int32_t), MSG_WAITALL);
 
-		if (handshake) {
+		if (handshake == 1) {
 			aux_bytes = send(socket_cliente, &result_ok, sizeof(int32_t), 0);
 		} else {
 			aux_bytes = send(socket_cliente, &result_error, sizeof(int32_t), 0);
 		}
 	}
+	*/
+
+	while(1){
+		t_handshake handshakeRecibido;
+		
+		int socket_cliente = esperar_cliente(loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
+
+		deserializar_paquete(socket_cliente, loggerScheduler);
+
+		// aux_bytes = recv(socket_cliente, &(handshakeRecibido.modulo), sizeof(t_modulos), MSG_WAITALL);
+		// aux_bytes = recv(socket_cliente, &(handshakeRecibido.pid), sizeof(int32_t), MSG_WAITALL);
+		
+	}
+
+	
+
 	return 0;
 }
 
