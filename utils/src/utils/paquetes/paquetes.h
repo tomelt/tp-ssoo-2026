@@ -43,7 +43,8 @@ typedef enum {
     CPU,
     MEMORY_STICK,
     SWAP,
-    IO
+    IO,
+    DESCONOCIDO //
 } t_modulos;
 
 typedef struct {
@@ -64,7 +65,25 @@ char* buffer_leer_string(t_buffer*, uint32_t);
 void* serializar_paquete(t_paquete*, uint32_t);
 void enviar_paquete(t_paquete*, int);
 void eliminar_paquete(t_paquete*);
-void deserializar_paquete(int, t_log*);
+////void deserializar_paquete(int, t_log*); ////
 void eliminar_buffer(t_buffer*);
+
+
+void enviar_handshake(int socket, t_opcode opcode, t_modulos modulo, int32_t id);
+
+t_handshake recibir_handshake(int socket, t_log* logger, t_opcode* opcode_recibido);
+
+int32_t deserializar_paquete(int socket, t_log* logger, t_opcode* opcode_out, t_handshake* handshake_out);
+
+char* nombre_modulo(t_modulos ); // para recibir palabra y no numero
+
+//void enviar_handshake_modulo(int socket, t_modulos modulo, int32_t id);
+
+void enviar_handshake(int socket, t_opcode , t_modulos , int32_t );
+
+t_handshake recibir_handshake(int , t_log* , t_opcode*); 
+
+
+char* nombre_modulo(t_modulos);
 
 #endif

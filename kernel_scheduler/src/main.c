@@ -18,65 +18,66 @@ typedef enum {
 } t_estado_proc;
 
 int main(int argc, char* argv[]) {
-	size_t aux_bytes;
-
-	int32_t handshake_client = 1;
-	int32_t handshake_client_result;
 
 	schedulerConfig = iniciarConfig("kernelScheduler.config");
     copiarConfig();
 
 	t_log* loggerScheduler = iniciarLog("kernel_scheduler.log", "LogKernelScheduler", valoresScheduler.log_level);
-    log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
+    log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente \n");
 
 	//HANDSHAKE CON KERNEL MEMORY
 
+
+
 	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, valoresScheduler.puertoMemoria);
 
-	aux_bytes = send(socket_memoria, &handshake_client, sizeof(int32_t), 0);
-	aux_bytes = recv(socket_memoria, &handshake_client_result, sizeof(int32_t), MSG_WAITALL);
+	t_opcode opcode_recibido_memoria;
+	t_handshake respuestaMemoria;
 
-	if (handshake_client_result) {
-		log_info(loggerScheduler, "Conexion correcta");
+
+	enviar_handshake(socket_memoria, KS_HANDSHAKE, KERNEL_SCHEDULER, 1);
+	log_info(loggerScheduler, "Handshake enviado a Kernel Memory. Modulo: %s - ID: %d \n",
+			nombre_modulo(KERNEL_SCHEDULER), 1);
+
+
+	respuestaMemoria = recibir_handshake(socket_memoria, loggerScheduler, &opcode_recibido_memoria);
+
+	if(opcode_recibido_memoria == KM_HANDSHAKE && respuestaMemoria.modulo == KERNEL_MEMORY){
+		log_info(loggerScheduler, "Handshake exitoso con %s \n",
+				nombre_modulo(respuestaMemoria.modulo));
 	} else {
-		log_info(loggerScheduler, "Conexion fallida");
+		log_error(loggerScheduler, "Handshake fallido con Kernel Memory \n");
 	}
+
 
 	//HANDSHAKE CON IO
 
 	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
 
-	/*
+
 	while(1){
-		int32_t handshake = 0;
-		int32_t result_ok = 1;
-		int32_t result_error = 0;
+		t_opcode opcode_recibido_cliente;
+		t_handshake handshakeCliente;
 
 		int socket_cliente = esperar_cliente(loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
 
-		aux_bytes = recv(socket_cliente, &handshake, sizeof(int32_t), MSG_WAITALL);
+		handshakeCliente = recibir_handshake(socket_cliente, loggerScheduler, &opcode_recibido_cliente);
 
-		if (handshake == 1) {
-			aux_bytes = send(socket_cliente, &result_ok, sizeof(int32_t), 0);
+		if(opcode_recibido_cliente == IO_HANDSHAKE && handshakeCliente.modulo == IO){
+			log_info(loggerScheduler, "Handshake exitoso con %s \n",
+					nombre_modulo(handshakeCliente.modulo));
+
+			enviar_handshake(socket_cliente, KS_HANDSHAKE, KERNEL_SCHEDULER, 1);
+			log_info(loggerScheduler, "Respuesta de handshake enviada. Modulo: %s - ID: %d \n",
+					nombre_modulo(KERNEL_SCHEDULER), 1);
+
+			log_info(loggerScheduler, "Handshake exitoso con %s",
+					nombre_modulo(handshakeCliente.modulo));
 		} else {
-			aux_bytes = send(socket_cliente, &result_error, sizeof(int32_t), 0);
+			log_error(loggerScheduler, "Handshake fallido: se esperaba IO \n");
 		}
 	}
-	*/
 
-	while(1){
-		t_handshake handshakeRecibido;
-		
-		int socket_cliente = esperar_cliente(loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
-
-		deserializar_paquete(socket_cliente, loggerScheduler);
-
-		// aux_bytes = recv(socket_cliente, &(handshakeRecibido.modulo), sizeof(t_modulos), MSG_WAITALL);
-		// aux_bytes = recv(socket_cliente, &(handshakeRecibido.pid), sizeof(int32_t), MSG_WAITALL);
-		
-	}
-
-	
 
 	return 0;
 }

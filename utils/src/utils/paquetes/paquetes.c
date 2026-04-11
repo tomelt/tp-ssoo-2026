@@ -1,5 +1,59 @@
 #include "paquetes.h" 
 
+
+
+    t_handshake recibir_handshake(int socket, t_log* logger, t_opcode* opcode_recibido){
+        t_handshake handshake;
+        handshake.modulo = DESCONOCIDO;
+        handshake.id = -1;
+
+        int32_t resultado = deserializar_paquete(socket, logger, opcode_recibido, &handshake);
+
+        if(resultado == 1){
+            log_info(logger, "Handshake recibido  Modulo: %s - ID: %d \n",
+                    nombre_modulo(handshake.modulo), handshake.id);
+        } else {
+            log_error(logger, "Error al deserializar handshake \n");
+        }
+
+        return handshake;
+    }
+   
+
+
+
+
+
+void enviar_handshake(int socket, t_opcode opcode, t_modulos modulo, int32_t id){
+    t_handshake handshake;
+    handshake.modulo = modulo;
+    handshake.id = id;
+
+    t_paquete* paquete = crear_paquete(opcode);
+    adherir_buffer(paquete, sizeof(t_handshake));
+    agregar_a_buffer(paquete->buffer, &handshake, sizeof(t_handshake));
+
+    enviar_paquete(paquete, socket);
+}
+
+
+
+
+//
+char* nombre_modulo(t_modulos modulo){
+    switch(modulo){
+        case KERNEL_SCHEDULER: return "KERNEL_SCHEDULER";
+        case KERNEL_MEMORY: return "KERNEL_MEMORY";
+        case CPU: return "CPU";
+        case MEMORY_STICK: return "MEMORY_STICK";
+        case SWAP: return "SWAP";
+        case IO: return "IO";
+        default: return "DESCONOCIDO";
+    }
+}
+////////
+//
+
 t_paquete* crear_paquete(t_opcode codigo_operacion) {
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->opcode = codigo_operacion;
@@ -88,26 +142,47 @@ void enviar_paquete(t_paquete* paquete, int socket_cliente)
     eliminar_paquete(paquete);
 }
 
-void deserializar_paquete(int socket, t_log* logger){
+
+
+int32_t deserializar_paquete(int socket, t_log* logger, t_opcode* opcode_out, t_handshake* handshake_out){
     t_paquete* paquete = malloc(sizeof(t_paquete));
     paquete->buffer = malloc(sizeof(t_buffer));
+    paquete->buffer->offset = 0;
 
     recv(socket, &(paquete->opcode), sizeof(t_opcode), MSG_WAITALL);
     recv(socket, &(paquete->buffer->size), sizeof(unsigned int), MSG_WAITALL);
+
     paquete->buffer->stream = malloc(paquete->buffer->size);
     recv(socket, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL);
 
-    // Ahora en función del código recibido procedemos a deserializar el resto
+    int32_t resultado = 0;
+
+    *opcode_out = paquete->opcode;
+    handshake_out->modulo = DESCONOCIDO;
+    handshake_out->id = -1;
+
     switch(paquete->opcode) {
-    case IO_HANDSHAKE:
-        t_handshake handshake;
-        leer_de_buffer(paquete->buffer, &(handshake.modulo), sizeof(t_modulos));
-        leer_de_buffer(paquete->buffer, &(handshake.id), sizeof(int32_t));
-        log_info(logger, "##IO con PID <%d> se ha conectado", handshake.id);
-        eliminar_paquete(paquete);
-        break;
+        case IO_HANDSHAKE:
+        case KS_HANDSHAKE:
+        case KM_HANDSHAKE: {
+            leer_de_buffer(paquete->buffer, &(handshake_out->modulo), sizeof(t_modulos));
+            leer_de_buffer(paquete->buffer, &(handshake_out->id), sizeof(int32_t));
+            resultado = 1;
+            //log_info(logger, "##IO con PID <%d> se ha conectado", handshake_out->id);  //
+            break;
+        }
+
+        default:
+            log_error(logger, "opcode desconocido en el handshake");
+            resultado = 0;
+            break;
     }
+
+    eliminar_paquete(paquete);
+    return resultado;
 }
+
+
 
 void eliminar_buffer(t_buffer* un_buffer)
 {
