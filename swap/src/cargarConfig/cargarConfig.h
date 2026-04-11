@@ -11,9 +11,9 @@ typedef struct
 {
     t_log_level log_level;
     char* swapFilePath;
-    char* swapFileSize;
+    int32_t swapFileSize;
     char* ipMemoria;
-    char* blockSize;
+    int32_t blockSize;
     char* puertoMemoria;
 
 } configValor;
@@ -23,8 +23,8 @@ extern configValor valoresSwap;
 
 t_log_level logLevel();
 char* swapFilePath();
-char* swapFileSize();
-char* blockSize();
+int32_t swapFileSize();
+int32_t blockSize();
 char* ipMemoria();
 char* puertoMemoria();
 void copiarConfig();

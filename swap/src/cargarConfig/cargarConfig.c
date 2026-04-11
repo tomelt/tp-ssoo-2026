@@ -8,12 +8,12 @@ char* swapFilePath(){
     return config_get_string_value(swapConfig, "SWAP_FILE_PATH");
 }
 
-char* swapFileSize(){
-    return config_get_string_value(swapConfig, "SWAP_FILE_SIZE");
+int32_t swapFileSize(){
+    return config_get_int_value(swapConfig, "SWAP_FILE_SIZE");
 }
 
-char* blockSize(){
-    return config_get_string_value(swapConfig, "BLOCK_SIZE");
+int32_t blockSize(){
+    return config_get_int_value(swapConfig, "BLOCK_SIZE");
 }
 
 char* ipMemoria(){

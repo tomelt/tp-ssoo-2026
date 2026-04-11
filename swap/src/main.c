@@ -1,17 +1,19 @@
 #include <utils/hello.h>
 #include <utils/iniciar/iniciar.h>
 #include <cargarConfig/cargarConfig.h>
+#include <utils/handshake/handshake.h>
 
 t_config* swapConfig = NULL;
 configValor valoresSwap;
 
+//DEBERIA USAR ARGV para que me pasen el tamano_memoria??
 int main(int argc, char* argv[]) {
-    size_t aux_bytes;
-    int32_t handshake = 1;
-    int32_t handshake_result = 0;
-
-    saludar("swap");
-    swapConfig = iniciarConfig("swap.config");
+    if (argc < 2)
+    {
+      printf ("Faltan parametros\n");
+      return EXIT_FAILURE;
+    }
+    swapConfig = iniciarConfig(argv[1]);
     copiarConfig();
 
     t_log* loggerSwap = iniciarLog("swap.log", "LogSwap", valoresSwap.log_level);
@@ -20,15 +22,9 @@ int main(int argc, char* argv[]) {
 
     int socket_memory = iniciar_cliente(valoresSwap.ipMemoria, valoresSwap.puertoMemoria);
 
-    aux_bytes = send(socket_memory, &handshake, sizeof(int32_t), 0);
-    aux_bytes = recv(socket_memory, &handshake_result, sizeof(int32_t), MSG_WAITALL);
-
-    if (handshake_result) {
-        log_info(loggerSwap, "Conexion correcta");
-    } else {
-        log_error(loggerSwap, "Conexion incorrecta");
-    }
-
+    mandarHandshakeMasDeUnParametro(socket_memory, valoresSwap.blockSize, valoresSwap.swapFileSize,SWAP_HANDSHAKE);
+    resultadoHandshake(socket_memory, "Kernel Memory",loggerSwap);
+    log_info (loggerSwap, "## Conectado a Kernel Memory");
     
     return 0;
 }

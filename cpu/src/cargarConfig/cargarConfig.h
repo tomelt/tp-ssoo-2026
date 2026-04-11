@@ -10,6 +10,7 @@
 typedef struct 
 {
     t_log_level log_level;
+    int32_t idCpu;
     char* ipMemoria;
     char* puertoMemoria;
     char* ipScheduler;
@@ -22,6 +23,7 @@ extern t_config* cpuConfig;
 extern configValor valoresCpu;
 
 t_log_level logLevel();
+int32_t idCpu();
 char* ipMemoria();
 char* puertoMemoria();
 char* ipScheduler();

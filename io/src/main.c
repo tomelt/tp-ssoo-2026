@@ -4,18 +4,22 @@
 #include <string.h>
 #include <utils/iniciar/iniciar.h>
 #include <utils/paquetes/paquetes.h>
+#include <utils/handshake/handshake.h>
 
 t_config* ioConfig = NULL;
 configValor valoresIo;
+char* identificador = NULL;
 
+//Uso: ./io [Config] [Identificador]
 int main(int argc, char* argv[]) {
-    size_t aux_bytes;
+    if (argc < 3) {
+        printf("Faltan parametros\n");
+        return EXIT_FAILURE;
+    }
 
-    int32_t handshake = 1;
-    int32_t handshake_result = 0;
+    identificador = argv[2];
 
-    saludar("Hola desde io!");
-    ioConfig = iniciarConfig("io.config");
+    ioConfig = iniciarConfig(argv[1]);
     cargarConfig();
 
     t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo.log_level);
@@ -24,26 +28,8 @@ int main(int argc, char* argv[]) {
     int socket_scheduler = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);\
     log_info(loggerIo, "## Conectado a Kernel Scheduler");
 
-    aux_bytes = send(socket_scheduler, &handshake, sizeof(int32_t), 0);
-    aux_bytes = recv(socket_scheduler, &handshake_result, sizeof(int32_t), MSG_WAITALL);
-
-    if (handshake_result) {
-        log_info(loggerIo, "Conexion correcta");
-    } else {
-        log_error(loggerIo, "Conexion fallida");
-    }
+    //No se que mandar de handshake seguro argv y un identificador char*
+    mandarHandshakeString(socket_scheduler, identificador, IO_HANDSHAKE);
     
-    /*
-    t_handshake handIO = HAND_IO;
-    t_handshake resultado;
-
-    t_paquete* paqueteHandshakeConKS = crear_paquete(IO_HANDSHAKE); 
-    adherir_buffer(paqueteHandshakeConKS, sizeof("io"));
-    buffer_agregar_string(paqueteHandshakeConKS, sizeof("io"), "io");
-    serializar_paquete(paqueteHandshakeConKS, sizeof(paqueteHandshakeConKS));
-    enviar_paquete(paqueteHandshakeConKS, socket_scheduler);
-
-    recv(socket_scheduler, &resultado, sizeof(t_handshake), MSG_WAITALL);
-    */
 }
 

@@ -1,5 +1,5 @@
-#ifndef PAQUETES_H
-#define PAQUETES_H
+#ifndef PAQUETES_H_
+#define PAQUETES_H_
 
 
 #include<stdio.h>
@@ -10,7 +10,8 @@
 #include<commons/log.h>
 #include<string.h>
 #include<assert.h>
-
+#include <utils/paquetes/buffer/buffer.h>
+#include <utils/paquetes/serializar/serializar.h>
 typedef enum {
     //HANDSHAKES
     
@@ -24,32 +25,16 @@ typedef enum {
 
 } t_opcode;
 
-typedef struct
-{
-    unsigned int size;
-    unsigned int offset; 
-    void* stream;
-} t_buffer;
-
 typedef struct {
     t_opcode opcode;
     t_buffer* buffer;
 } t_paquete;
 
+
 t_paquete* crear_paquete(t_opcode);
-void adherir_buffer(t_paquete*, unsigned int);
-void agregar_a_buffer(t_buffer*, void*, unsigned int);
-void leer_de_buffer(t_buffer*, void*, unsigned int);
-void buffer_agregar_uint32(t_buffer*, uint32_t);
-void buffer_agregar_uint8(t_buffer*, uint8_t);
-void buffer_agregar_string(t_buffer*, uint32_t, char*);
-uint32_t buffer_leer_uint32(t_buffer*);
-uint8_t buffer_leer_uint8(t_buffer*);
-char* buffer_leer_string(t_buffer*, uint32_t);
-void* serializar_paquete(t_paquete*, int);
 void enviar_paquete(t_paquete*, int);
 void eliminar_paquete(t_paquete*);
-void deserializar_paquete(int, t_log*);
-void eliminar_buffer(t_buffer*);
+void adherir_buffer(t_paquete* paquete, unsigned int size);
+
 
 #endif
