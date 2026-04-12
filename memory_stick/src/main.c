@@ -3,6 +3,7 @@
 #include <utils/sockets/sockets.h>
 #include <cargarConfig/cargarConfig.h>
 #include <utils/handshake/handshake.h>
+#include <handshake/handshake.h>
 
 t_config* stickConfig = NULL;
 configValor valoresStick;
@@ -26,8 +27,8 @@ int main(int argc, char* argv[]) {
 
     int socket_memoria = iniciar_cliente(valoresStick.ipMemoria, valoresStick.puertoMemoria);
 
-    mandarHandshake(socket_memoria, tamanioStick, MS_HANDSHAKE);
-    resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerStick);
+    mandarHandshakeMS(socket_memoria, loggerStick, tamanioStick);
+    log_info (loggerStick, "## Conectado a Kernel Memory");
 
     int socketServidorStick = iniciar_server(valoresStick.puertoStick);
 

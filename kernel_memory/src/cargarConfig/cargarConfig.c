@@ -4,20 +4,20 @@ t_log_level logLevel(){
     return log_level_from_string(config_get_string_value(memoriaConfig, "LOG_LEVEL")); 
 }
 
-char* segmentMaxSize(){
-    return config_get_string_value(memoriaConfig, "SEGMENT_MAX_SIZE");
+int segmentMaxSize(){
+    return config_get_int_value(memoriaConfig, "SEGMENT_MAX_SIZE");
 }
 
 char* allocationStrategy(){
-    return config_get_string_value(memoriaConfig, "ALLOCATION_STATEGY");
+    return config_get_string_value(memoriaConfig, "ALLOCATION_STRATEGY");
 }
 
-char* instructionDelay(){
-    return config_get_string_value(memoriaConfig, "INSTRUCION_DELAY");
+int instructionDelay(){
+    return config_get_int_value(memoriaConfig, "INSTRUCTION_DELAY");
 }
 
-char* compactionDelay(){
-    return config_get_string_value(memoriaConfig, "COMPACTION_DELAY");
+int compactionDelay(){
+    return config_get_int_value(memoriaConfig, "COMPACTION_DELAY");
 }
 
 char* sctriptsBasePath(){
@@ -36,5 +36,4 @@ void copiarConfig(){
     valoresMemory.compactionDelay = compactionDelay();
     valoresMemory.sctriptsBasePath = sctriptsBasePath();
     valoresMemory.puertoMemoria = puertoMemoria();
-    
 }

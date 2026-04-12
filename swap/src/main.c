@@ -2,6 +2,8 @@
 #include <utils/iniciar/iniciar.h>
 #include <cargarConfig/cargarConfig.h>
 #include <utils/handshake/handshake.h>
+#include <handshake/handshake.h>
+#include <utils/sockets/sockets.h>
 
 t_config* swapConfig = NULL;
 configValor valoresSwap;
@@ -22,8 +24,7 @@ int main(int argc, char* argv[]) {
 
     int socket_memory = iniciar_cliente(valoresSwap.ipMemoria, valoresSwap.puertoMemoria);
 
-    mandarHandshakeMasDeUnParametro(socket_memory, valoresSwap.blockSize, valoresSwap.swapFileSize,SWAP_HANDSHAKE);
-    resultadoHandshake(socket_memory, "Kernel Memory",loggerSwap);
+    mandarHandshakeSWAP(socket_memory, loggerSwap, valoresSwap.blockSize, valoresSwap.swapFileSize);
     log_info (loggerSwap, "## Conectado a Kernel Memory");
     
     return 0;

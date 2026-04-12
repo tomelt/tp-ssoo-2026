@@ -9,26 +9,25 @@
 typedef struct 
 {
     t_log_level log_level;
-    char* segmentMaxSize;
+    int segmentMaxSize;             
     char* allocationStrategy;
-    char* instructionDelay;
-    char* compactionDelay;
+    int instructionDelay;
+    int compactionDelay;
     char* sctriptsBasePath;
     char* puertoMemoria;
-
 } configValor;
 
 extern t_config* memoriaConfig;
 extern configValor valoresMemory;
 
 
-t_log_level logLevel();
-char* segmentMaxSize();
+int segmentMaxSize();
 char* allocationStrategy();
-char* instructionDelay();
-char* compactionDelay();
+int instructionDelay();
+int compactionDelay();
 char* sctriptsBasePath();
 char* puertoMemoria();
+t_log_level logLevel();
 void copiarConfig();
 
 #endif

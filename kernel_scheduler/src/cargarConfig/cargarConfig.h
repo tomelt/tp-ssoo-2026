@@ -10,10 +10,10 @@ typedef struct
 {
     t_log_level log_level;
     char* planaficationAlgorithm;
-    char* queuesAlgorithms;
-    char* rrQuantum;
+    char** queuesAlgorithms; //es un array
+    int rrQuantum;
     char* queuePreemption;
-    char* suspensionTimeout;
+    int suspensionTimeout;
     char* puertoScheduler;
     char* ipMemoria;
     char* puertoMemoria;
@@ -25,10 +25,10 @@ extern configValor valoresScheduler;
 
 
 char* algoritmoPlanificacion();
-char* algoritmosDeColas();
-char* rrQuantum();
+char** algoritmosDeColas();
+int rrQuantum();
 char* queuePreemption();
-char* suspensionTimeout();
+int suspensionTimeout();
 char* puertoScheduler();
 char* ipMemoria();
 char* puertoMemoria();

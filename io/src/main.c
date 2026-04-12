@@ -4,11 +4,12 @@
 #include <string.h>
 #include <utils/iniciar/iniciar.h>
 #include <utils/paquetes/paquetes.h>
-#include <utils/handshake/handshake.h>
+#include <handshake/handshake.h>
 
 t_config* ioConfig = NULL;
 configValor valoresIo;
 char* identificador = NULL;
+uint32_t longitud;
 
 //Uso: ./io [Config] [Identificador]
 int main(int argc, char* argv[]) {
@@ -18,6 +19,7 @@ int main(int argc, char* argv[]) {
     }
 
     identificador = argv[2];
+    longitud = strlen(identificador) + 1;
 
     ioConfig = iniciarConfig(argv[1]);
     cargarConfig();
@@ -26,10 +28,8 @@ int main(int argc, char* argv[]) {
     log_info(loggerIo, "## IO iniciado correctamente");
 
     int socket_scheduler = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);\
-    log_info(loggerIo, "## Conectado a Kernel Scheduler");
-
-    //No se que mandar de handshake seguro argv y un identificador char*
-    mandarHandshakeString(socket_scheduler, identificador, IO_HANDSHAKE);
+    mandarHandshakeIO(socket_scheduler, loggerIo, identificador, longitud);
     
+    log_info(loggerIo, "## Conectado a Kernel Scheduler");
 }
 

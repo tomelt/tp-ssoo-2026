@@ -1,0 +1,9 @@
+#ifndef HANDSHAKECPU_H_
+#define HANDSHAKECPU_H_
+
+#include <utils/handshake/handshake.h>
+#include <utils/paquetes/paquetes.h>
+
+void mandarHandshakeCPU(int, uint32_t);
+
+#endif

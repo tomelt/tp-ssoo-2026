@@ -3,6 +3,7 @@
 #include <cargarConfig/cargarConfig.h>
 #include <utils/sockets/sockets.h>
 #include <utils/handshake/handshake.h>
+#include <handshake/handshake.h>
 
 t_config* cpuConfig = NULL;
 configValor valoresCpu;
@@ -26,20 +27,14 @@ int main(int argc, char* argv[]) {
 
     int socket_scheduler = iniciar_cliente(valoresCpu.ipScheduler, valoresCpu.puertoScheduler);
 
-    //La CPU se conecta a los Memory Sticks cuando el Scheduler o la Memoria le avisan,
-    /*
-    int socket_memoria = iniciar_cliente(valoresCpu.ipMemoria, valoresCpu.puertoMemoria);
-    mandarHandshake(socket_memoria, idCpu, CPU_HANDSHAKE);
-    resultadoHandshake(socket_memoria, "MEMORY STICK", loggerCpu);
-    */
+    mandarHandshakeCPU(socket_scheduler, idCpu);
+    resultadoHandshake(socket_scheduler, "Kernel Scheduler", loggerCpu);
+    log_info(loggerCpu, "## CPU %u Conectada", idCpu);
     
-
+    
     int socket_kernel_memory = iniciar_cliente(valoresCpu.ip_kernel_memory, valoresCpu.puerto_kernel_memory);
-    mandarHandshake(socket_kernel_memory, idCpu, CPU_HANDSHAKE);
+    mandarHandshakeCPU(socket_kernel_memory, idCpu);
     resultadoHandshake(socket_kernel_memory, "Kernel Memory", loggerCpu);
-    
-    //LUEGO TENGO QUE HACER UN SOCKET DISPATCH E INTERRUPT PARA SHCEDULER??s
-
 
     return 0;
 }

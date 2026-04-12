@@ -3,7 +3,9 @@
 #include <cargarConfig/cargarConfig.h>
 #include <utils/sockets/sockets.h>
 #include <utils/paquetes/paquetes.h>
-#include <utils/handshake/handshake.h>
+#include <handshake/handshake.h>
+#include <utils/hilos/hilos.h>
+#include <atenderCliente/atenderCliente.h>
 
 t_config* schedulerConfig;
 configValor valoresScheduler;
@@ -24,8 +26,8 @@ int main(int argc, char* argv[]) {
 
 
 	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, valoresScheduler.puertoMemoria);	
-	mandarHandshakeVacio(socket_memoria, KS_HANDSHAKE);
-    resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerScheduler);
+	mandarHandshakeSCH(socket_memoria);
+	resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerScheduler);
 	log_info (loggerScheduler, "## Conectado a Kernel Memory");
 
 	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
@@ -35,7 +37,12 @@ int main(int argc, char* argv[]) {
 	
 	while(1){
 		int socket_cliente = esperar_cliente (loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
-		//aca atiendo al cliente con hilos
+		if (socket_cliente == -1) continue; //Si no hay cliente vuelve al while al principio y espera otro
+
+		argsCliente* args = paqueteHilo(loggerScheduler, socket_cliente);
+    	pthread_t hiloCliente;
+    	pthread_create(&hiloCliente, NULL, hilo_atender_cliente, (void*)args);
+    	pthread_detach(hiloCliente);
 	}
 	return 0;
 }

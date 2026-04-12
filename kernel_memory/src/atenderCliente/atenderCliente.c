@@ -1,23 +1,38 @@
 #include "atenderCliente.h" 
 
-argsCliente* paqueteHilo(t_log* loggerMemory, int socket_cliente){
-    argsCliente* args = malloc(sizeof(argsCliente));
-    args->socket_cliente = socket_cliente;
-    args->logger = loggerMemory;
-    return args;
-}
+void* hilo_atender_cliente(void* arg) {
+    argsCliente* args = (argsCliente*)arg;
+    int socket = args->socketCliente;
+    t_log* logger = args->logger;
+    free(args);
 
-void* atenderCliente(void* args){
-    
+    // Primero el handshake
+    atenderClienteMemoria(socket, logger);
+
+    // Despues seguir escuchando mensajes
+    while(1) {
+        t_paquete* paquete = recibir_paquete(socket);
+        if (paquete == NULL) {
+            log_warning(logger, "Cliente desconectado");
+            close(socket);
+            return NULL;
+        }
+        eliminar_paquete(paquete);
+    }
+
+    return NULL;
 }
 
 
 void atenderClienteMemoria(int socket_cliente, t_log* loggerMemoria){
     //Recibo el paquete para handshake
     t_paquete* paquete = recibir_paquete(socket_cliente);
+    if (paquete == NULL) {
+        log_warning(loggerMemoria, "Cliente desconectado durante handshake");
+        return;
+    }
 
-    switch (paquete->opcode)
-    {
+    switch (paquete->opcode){
     case CPU_HANDSHAKE:
         responderCpu(paquete, socket_cliente, loggerMemoria);
         confirmarHandshake(socket_cliente);
@@ -28,10 +43,8 @@ void atenderClienteMemoria(int socket_cliente, t_log* loggerMemoria){
         confirmarHandshake(socket_cliente);
         break;
 
-    case SWAP_HANDSHAKE:
-        uint32_t blockSize = buffer_leer_uint32 (paquete->buffer);
-        uint32_t swapSize = buffer_leer_uint32 (paquete->buffer);
-        responderSwap(loggerMemoria, blockSize, swapSize);
+    case SWAP_HANDSHAKE: 
+        responderSwap(paquete, loggerMemoria);
         confirmarHandshake(socket_cliente);
         break;
 
@@ -59,17 +72,14 @@ void responderMemstick(t_paquete* paquete, int socket_cliente, t_log* logger){
     log_info(logger, "## Memory Stick de %u bytes Conectada", tamanio);
 }
 
-void responderSwap(t_log* logger, uint32_t block_size, uint32_t swap_size){
-    log_info(logger, "## Modulo SWAP conectado - Bloque %u | Total %u", block_size, swap_size);
+void responderSwap(t_paquete* paquete, t_log* logger){
+    uint32_t blockSize = buffer_leer_uint32(paquete->buffer);
+    uint32_t swapSize = buffer_leer_uint32(paquete->buffer);
+    log_info(logger, "## Modulo SWAP conectado - Bloque %u | Total %u", blockSize, swapSize);
 }
 
 void responderKernelSCH(t_log* logger, int socketCliente){
     log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socketCliente);
-}
-
-void confirmarHandshake(int socketCliente){
-    int32_t ok = 1;
-    send(socketCliente, &ok, sizeof(int32_t), 0);
 }
 
 

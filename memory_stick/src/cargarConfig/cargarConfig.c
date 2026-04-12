@@ -4,8 +4,8 @@ t_log_level logLevel(){
     return log_level_from_string(config_get_string_value(stickConfig, "LOG_LEVEL")); 
 }
 
-char* memoryDelay(){
-    return config_get_string_value(stickConfig, "MEMORY_DELAY");
+int memoryDelay(){
+    return config_get_int_value(stickConfig, "MEMORY_DELAY");
 }
 
 char* ipMemoria(){

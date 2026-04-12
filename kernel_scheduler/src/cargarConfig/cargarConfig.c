@@ -8,20 +8,20 @@ char* algoritmoPlanificacion(){
     return config_get_string_value(schedulerConfig, "PLANIFICATION_ALGORITHM");
 }
 
-char* algoritmosDeColas(){ //este no estoy seguro
-    return config_get_string_value(schedulerConfig, "PLANIFICATION_ALGORITHM");
+char** algoritmosDeColas(){ 
+    return config_get_array_value(schedulerConfig, "QUEUES_ALGORITHMS");
 }
 
-char* rrQuantum(){ //este no estoy seguro
-    return config_get_string_value(schedulerConfig, "RR_QUANTUM");
+int rrQuantum(){ 
+    return config_get_int_value(schedulerConfig, "RR_QUANTUM");
 }
 
-char* queuePreemption(){ //este no estoy seguro
+char* queuePreemption(){ 
     return config_get_string_value(schedulerConfig, "QUEUE_PREEMPTION");
 }
 
-char* suspensionTimeout(){
-    return config_get_string_value(schedulerConfig, "SUSPENSION_TIMEOUT");
+int suspensionTimeout(){
+    return config_get_int_value(schedulerConfig, "SUSPENSION_TIMEOUT");
 }
 
 char* puertoScheduler(){

@@ -3,9 +3,8 @@
 #include <cargarConfig/cargarConfig.h>
 #include <utils/sockets/sockets.h>
 #include <utils/paquetes/paquetes.h>
-#include <utils/paquetes/buffer/buffer.h>
-#include <utils/paquetes/serializar/serializar.h>
 #include <atenderCliente/atenderCliente.h>
+#include <utils/hilos/hilos.h>
 #include <pthread.h>
 
 t_config* memoriaConfig = NULL;
@@ -33,12 +32,13 @@ int main(int argc, char* argv[]) {
         int socket_cliente = esperar_cliente(loggerMemory, "Kernel Memory", socketServidorMemoria);
         //DEBERIA COMPROBAR O TIRAR UN LOG SI SOCKET_CLIENTE DEVUELVE -1?
         //TODO HILOS
-        pthread_t hiloCliete;
-        argsCliente* args = paqueteHilo(loggerMemory, socket_cliente);
+        if (socket_cliente == -1) continue;
 
-        pthread_create(&hiloCliete, NULL, hilo_atender_cliente, (void*)args);
-        pthread_detach(hiloCliete);
-        atenderClienteMemoria(socket_cliente, loggerMemory);
+        
+        argsCliente* args = paqueteHilo(loggerMemory, socket_cliente);
+        pthread_t hiloCliente;
+        pthread_create(&hiloCliente, NULL, hilo_atender_cliente, (void*)args);
+        pthread_detach(hiloCliente);
     }
 
 
