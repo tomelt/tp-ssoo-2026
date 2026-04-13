@@ -6,6 +6,7 @@
 #include <handshake/handshake.h>
 #include <utils/hilos/hilos.h>
 #include <atenderCliente/atenderCliente.h>
+#include <planif_largo_plazo/planif_largo_plazo.h>
 
 t_config* schedulerConfig;
 configValor valoresScheduler;
@@ -45,7 +46,17 @@ int main(int argc, char* argv[]) {
     	pthread_detach(hiloCliente);
 	}
 	return 0;
+
+    iniciar_semaforos_planif();
+    iniciar_mutex_planif();
+    iniciar_estruct_planif();
+    iniciar_hilos_planif();
+
+	iniciar_planif_largo_plazo();
+	iniciar_planif_corto_plazo();
+
+	//...
+
+	liberar_memoria_planif();
 }
-
-
 
