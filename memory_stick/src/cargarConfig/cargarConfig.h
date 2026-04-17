@@ -3,9 +3,9 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include<commons/log.h>
-#include<commons/config.h>
-
+#include <commons/log.h>
+#include <commons/config.h>
+#include <utils/config_utils/config_utils.h>
 
 typedef struct 
 {
@@ -17,7 +17,6 @@ typedef struct
 
 } configValor;
 
-t_log_level logLevel();
 void copiarConfig(t_config*, configValor*);
 
 #endif

@@ -1,49 +1,13 @@
 #include "./cargarConfig.h"
 
-t_log_level logLevel(){
-    return log_level_from_string(config_get_string_value(schedulerConfig, "LOG_LEVEL"));
-}
-
-char* algoritmoPlanificacion(){
-    return config_get_string_value(schedulerConfig, "PLANIFICATION_ALGORITHM");
-}
-
-char* algoritmosDeColas(){ //este no estoy seguro
-    return config_get_string_value(schedulerConfig, "PLANIFICATION_ALGORITHM");
-}
-
-char* rrQuantum(){ //este no estoy seguro
-    return config_get_string_value(schedulerConfig, "RR_QUANTUM");
-}
-
-char* queuePreemption(){ //este no estoy seguro
-    return config_get_string_value(schedulerConfig, "QUEUE_PREEMPTION");
-}
-
-char* suspensionTimeout(){
-    return config_get_string_value(schedulerConfig, "SUSPENSION_TIMEOUT");
-}
-
-char* puertoScheduler(){
-    return config_get_string_value(schedulerConfig, "PUERTO_SCHEDULER");
-}
-
-char* ipMemoria(){
-    return config_get_string_value(schedulerConfig, "IP_MEMORIA");
-}
-
-char* puertoMemoria(){
-    return config_get_string_value(schedulerConfig, "PUERTO_MEMORIA");
-}
-
-void copiarConfig(){
-    valoresScheduler.log_level = logLevel();
-    valoresScheduler.planaficationAlgorithm = algoritmoPlanificacion();
-    valoresScheduler.queuesAlgorithms = algoritmosDeColas();
-    valoresScheduler.rrQuantum = rrQuantum();
-    valoresScheduler.queuePreemption = queuePreemption();
-    valoresScheduler.suspensionTimeout = suspensionTimeout();
-    valoresScheduler.puertoScheduler = puertoScheduler();
-    valoresScheduler.ipMemoria = ipMemoria();
-    valoresScheduler.puertoMemoria = puertoMemoria();
+void copiarConfig(t_config* scheduler_config, configValor* valores_scheduler) {
+    valores_scheduler->log_level = log_level_de_config(scheduler_config);
+    valores_scheduler->planificationAlgorithm = config_get_string_value(scheduler_config, "PLANIFICATION_ALGORITHM");
+    valores_scheduler->queuesAlgorithms = config_get_string_value(scheduler_config, "QUEUES_ALGORITHM");
+    valores_scheduler->rrQuantum = config_get_string_value(scheduler_config, "RR_QUANTUM");
+    valores_scheduler->queuePreemption = config_get_string_value(scheduler_config, "QUEUE_PREEMPTION");
+    valores_scheduler->suspensionTimeout = config_get_string_value(scheduler_config, "SUSPENSION_TIMEOUT");
+    valores_scheduler->puertoScheduler = config_get_string_value(scheduler_config, "PUERTO_SCHEDULER");
+    valores_scheduler->ipMemoria = config_get_string_value(scheduler_config, "IP_MEMORIA");
+    valores_scheduler->puertoMemoria = config_get_string_value(scheduler_config, "PUERTO_MEMORIA");
 }

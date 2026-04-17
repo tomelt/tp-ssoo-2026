@@ -3,8 +3,9 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include<commons/log.h>
-#include<commons/config.h>
+#include <commons/log.h>
+#include <commons/config.h>
+#include <utils/config_utils/config_utils.h>
 
 typedef struct 
 {
@@ -13,22 +14,11 @@ typedef struct
     char* allocationStrategy;
     char* instructionDelay;
     char* compactionDelay;
-    char* sctriptsBasePath;
+    char* scriptsBasePath;
     char* puertoMemoria;
 
 } configValor;
 
-extern t_config* memoriaConfig;
-extern configValor valoresMemory;
-
-
-t_log_level logLevel();
-char* segmentMaxSize();
-char* allocationStrategy();
-char* instructionDelay();
-char* compactionDelay();
-char* sctriptsBasePath();
-char* puertoMemoria();
-void copiarConfig();
+void copiarConfig(t_config*, configValor*);
 
 #endif

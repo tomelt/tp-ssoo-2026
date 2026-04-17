@@ -4,19 +4,20 @@
 #include <string.h>
 #include <utils/iniciar/iniciar.h>
 
-t_config* ioConfig = NULL;
-configValor valoresIo;
 
 int main(int argc, char* argv[]) {
+    t_config* ioConfig = NULL;
+    configValor* valoresIo = malloc(sizeof(configValor));
+
     saludar("Hola desde io!");
     
     ioConfig = iniciarConfig("io.config");
-    cargarConfig();
+    cargarConfig(ioConfig, valoresIo);
 
-    t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo.log_level);
+    t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo->log_level);
     log_info(loggerIo, "## IO iniciado correctamente \n");
 
-    int socketScheduler = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);
+    int socketScheduler = iniciar_cliente(valoresIo->ipScheduler, valoresIo->puertoScheduler);
 
     handshake_cliente(socketScheduler, loggerIo);
 }

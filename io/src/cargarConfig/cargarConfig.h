@@ -3,8 +3,9 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include<commons/log.h>
-#include<commons/config.h>
+#include <commons/log.h>
+#include <commons/config.h>
+#include <utils/config_utils/config_utils.h>
 
 typedef struct 
 {
@@ -14,12 +15,6 @@ typedef struct
 
 } configValor;
 
-extern t_config* ioConfig;
-extern configValor valoresIo;
-
-t_log_level logLevel();
-char* ipScheduler();
-char* puertoScheduler();
-void cargarConfig();
+void cargarConfig(t_config*, configValor*);
 
 #endif
