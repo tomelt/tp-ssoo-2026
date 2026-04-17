@@ -11,8 +11,10 @@
 #include<string.h>
 #include<assert.h>
 
-int iniciar_cliente(char* , char* );
-int iniciar_server(char* );
-int esperar_cliente(t_log*, char* , int );
+int iniciar_cliente(char*, char*);
+int iniciar_server(char*);
+int esperar_cliente(t_log*, char*, int);
+void handshake_cliente(int, t_log*);
+void handshake_server(int, t_log*);
 
 #endif
