@@ -1,39 +1,15 @@
 #include <cargarConfig/cargarConfig.h>
 
-t_log_level logLevel(){
-    return log_level_from_string(config_get_string_value(memoriaConfig, "LOG_LEVEL")); 
-}
+configValor *copiarConfig(t_config* config_kmemory) {
+    configValor *valores_kmemory = malloc(sizeof(configValor));
 
-int segmentMaxSize(){
-    return config_get_int_value(memoriaConfig, "SEGMENT_MAX_SIZE");
-}
+    valores_kmemory->log_level = log_level_de_config(config_kmemory);
+    valores_kmemory->segmentMaxSize = config_get_int_value(config_kmemory, "SEGMENT_MAX_SIZE");
+    valores_kmemory->allocationStrategy = config_get_string_value(config_kmemory, "ALLOCATION_STRATEGY");
+    valores_kmemory->instructionDelay = config_get_int_value(config_kmemory, "INSTRUCTION_DELAY");
+    valores_kmemory->compactionDelay = config_get_int_value(config_kmemory, "COMPACTION_DELAY");
+    valores_kmemory->scriptsBasePath = config_get_string_value(config_kmemory, "SCRIPTS_BASEPATH");
+    valores_kmemory->puertoMemoria = config_get_string_value(config_kmemory, "PUERTO_MEMORY");
 
-char* allocationStrategy(){
-    return config_get_string_value(memoriaConfig, "ALLOCATION_STRATEGY");
-}
-
-int instructionDelay(){
-    return config_get_int_value(memoriaConfig, "INSTRUCTION_DELAY");
-}
-
-int compactionDelay(){
-    return config_get_int_value(memoriaConfig, "COMPACTION_DELAY");
-}
-
-char* sctriptsBasePath(){
-    return config_get_string_value(memoriaConfig, "SCRIPTS_BASEPATH");
-}
-
-char* puertoMemoria(){
-    return config_get_string_value(memoriaConfig, "PUERTO_MEMORY");
-}
-
-void copiarConfig(){
-    valoresMemory.log_level = logLevel();
-    valoresMemory.segmentMaxSize = segmentMaxSize();
-    valoresMemory.allocationStrategy = allocationStrategy();
-    valoresMemory.instructionDelay = instructionDelay();
-    valoresMemory.compactionDelay = compactionDelay();
-    valoresMemory.sctriptsBasePath = sctriptsBasePath();
-    valoresMemory.puertoMemoria = puertoMemoria();
+    return valores_kmemory;
 }

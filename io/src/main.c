@@ -1,3 +1,5 @@
+#include <errno.h>
+#include <commons/error.h>
 #include <utils/hello.h>
 #include <utils/sockets/sockets.h>
 #include <cargarConfig/cargarConfig.h>
@@ -6,29 +8,22 @@
 #include <utils/paquetes/paquetes.h>
 #include <handshake/handshake.h>
 
-t_config* ioConfig = NULL;
-configValor valoresIo;
-char* identificador = NULL;
-uint32_t longitud;
-
 //Uso: ./io [Config] [Identificador]
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        printf("Faltan parametros\n");
-        return EXIT_FAILURE;
+        errno = 22;
+        error_show("Faltan parametros");
+        abort();
     }
 
-    identificador = argv[2];
-    longitud = strlen(identificador) + 1;
-
-    ioConfig = iniciarConfig(argv[1]);
-    cargarConfig();
-
-    t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo.log_level);
+    t_config* ioConfig = iniciarConfig(argv[1]);
+    configValor *valoresIo = cargarConfig(ioConfig, argv[2]);
+    t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo->log_level);
+    
     log_info(loggerIo, "## IO iniciado correctamente");
 
-    int socket_scheduler = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);\
-    mandarHandshakeIO(socket_scheduler, loggerIo, identificador, longitud);
+    int socket_scheduler = iniciar_cliente(valoresIo->ipScheduler, valoresIo->puertoScheduler);
+    mandarHandshakeIO(socket_scheduler, loggerIo, valoresIo->identificador, valoresIo->longitud_ident);
     
     log_info(loggerIo, "## Conectado a Kernel Scheduler");
 }

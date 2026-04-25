@@ -1,29 +1,14 @@
 #include <cargarConfig/cargarConfig.h>
 
-t_log_level logLevel(){
-    return log_level_from_string(config_get_string_value(stickConfig, "LOG_LEVEL")); 
-}
+configValor *copiarConfig(t_config *config_memory, char *tam_memory) {
+    configValor *valores_stick = malloc(sizeof(configValor));
 
-int memoryDelay(){
-    return config_get_int_value(stickConfig, "MEMORY_DELAY");
-}
+    valores_stick->log_level = log_level_de_config(config_memory);
+    valores_stick->memoryDelay = config_get_int_value(config_memory, "MEMORY_DELAY");
+    valores_stick->ipMemoria = config_get_string_value(config_memory, "IP_MEMORIA");
+    valores_stick->puertoMemoria = config_get_string_value(config_memory, "PUERTO_MEMORIA");
+    valores_stick->puertoStick = config_get_string_value(config_memory, "PUERTO_STICK");
+    valores_stick->tamMemory = atoi(tam_memory);
 
-char* ipMemoria(){
-    return config_get_string_value(stickConfig, "IP_MEMORIA");
-}
-
-char* puertoMemoria(){
-    return config_get_string_value(stickConfig, "PUERTO_MEMORIA");
-}
-
-char* puertoStick(){
-    return config_get_string_value(stickConfig, "PUERTO_STICK");
-}
-
-void copiarConfig(){
-    valoresStick.log_level = logLevel();
-    valoresStick.memoryDelay = memoryDelay();
-    valoresStick.ipMemoria = ipMemoria();
-    valoresStick.puertoMemoria = puertoMemoria();
-    valoresStick.puertoStick = puertoStick();
+    return valores_stick;
 }

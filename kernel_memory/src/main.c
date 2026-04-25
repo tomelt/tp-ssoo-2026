@@ -1,3 +1,5 @@
+#include <errno.h>
+#include <commons/error.h>
 #include <utils/hello.h>
 #include <utils/iniciar/iniciar.h>
 #include <cargarConfig/cargarConfig.h>
@@ -7,24 +9,22 @@
 #include <utils/hilos/hilos.h>
 #include <pthread.h>
 
-t_config* memoriaConfig = NULL;
-configValor valoresMemory;
 
 //
 int main(int argc, char* argv[]) {
-    if (argc < 2)
-    {
-      printf("Faltan parametros\n");
-      return EXIT_FAILURE;
+    if (argc < 2) {
+        errno = 22;
+        error_show("Faltan parametros");
+        abort();
     }
 
-    memoriaConfig = iniciarConfig(argv[1]);
-    copiarConfig();
-
-    t_log* loggerMemory = iniciarLog("kernelMemory.log", "LogKernelMemory", valoresMemory.log_level);
+    t_config* memoriaConfig = iniciarConfig(argv[1]);
+    configValor *valoresMemory = copiarConfig(memoriaConfig);
+    t_log* loggerMemory = iniciarLog("kernelMemory.log", "LogKernelMemory", valoresMemory->log_level);
+    
     log_info(loggerMemory, "## Kernel Memory iniciado correctamente");
 
-    int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
+    int socketServidorMemoria = iniciar_server(valoresMemory->puertoMemoria);
 
 
 
