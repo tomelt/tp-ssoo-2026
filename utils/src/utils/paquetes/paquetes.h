@@ -17,7 +17,13 @@ typedef enum {
     CPU_HANDSHAKE,
     MS_HANDSHAKE,
     SWAP_HANDSHAKE,
-    IO_HANDSHAKE
+    IO_HANDSHAKE,
+
+    //IO
+    IO_SLEEP,
+    IO_STDIN,
+    IO_STDOUT,
+    IO_FIN
 } t_opcode;
 
 typedef struct

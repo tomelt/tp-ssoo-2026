@@ -7,6 +7,7 @@
 #include <utils/iniciar/iniciar.h>
 #include <utils/paquetes/paquetes.h>
 #include <handshake/handshake.h>
+#include <operaciones/operaciones.h>
 
 //Uso: ./io [Config] [Identificador]
 int main(int argc, char* argv[]) {
@@ -26,5 +27,30 @@ int main(int argc, char* argv[]) {
     mandarHandshakeIO(socket_scheduler, loggerIo, valoresIo->identificador, valoresIo->longitud_ident);
     
     log_info(loggerIo, "## Conectado a Kernel Scheduler");
+
+    while(1){
+        t_paquete* paquete = recibir_paquete(socket_scheduler);
+        if(paquete == NULL){
+            log_error(loggerIo, "Se desconecto Kernel Scheduler");
+        }
+
+        switch (paquete->opcode)
+        {
+        case IO_SLEEP:
+            ejecutarSleep(paquete, socket_scheduler, loggerIo);
+            break;
+        case IO_STDIN:
+            ejecutarStdin(paquete, socket_scheduler, loggerIo);
+            break;
+        case IO_STDOUT:
+            ejecutarStdout(paquete, socket_scheduler, loggerIo);
+            break;
+        default:
+            log_warning(loggerIo, "Opcode desconocido", paquete->opcode);
+            break;
+        }
+        eliminar_paquete(paquete);
+    }
+
 }
 

@@ -43,6 +43,8 @@ void atenderClienteScheduler(int socket, t_log* logger){
         log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
         break;
     }
+
+    eliminar_paquete(paquete);
 }
 
 void responderCpu(t_paquete* paquete, t_log* logger){
