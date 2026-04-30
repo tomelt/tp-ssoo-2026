@@ -10,7 +10,6 @@
 t_config* memoriaConfig = NULL;
 configValor valoresMemory;
 
-//
 int main(int argc, char* argv[]) {
     if (argc < 2)
     {
