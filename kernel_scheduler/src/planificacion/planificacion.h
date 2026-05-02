@@ -11,6 +11,7 @@
 #include <commons/log.h>
 
 extern t_log* loggerScheduler;
+
 extern t_queue *cola_new;
 extern t_list *lista_ready;
 extern t_list *lista_bloq;
@@ -22,45 +23,66 @@ extern pthread_mutex_t mutex_lista_ready;
 extern pthread_mutex_t mutex_lista_bloq;
 extern pthread_mutex_t mutex_lista_exit;
 
+extern sem_t sem_llegada_a_new;
+extern sem_t sem_hay_en_ready;
+extern sem_t sem_cpu_disponible;
 extern sem_t llegada_proceso;
 extern sem_t hay_procesos_en_ready;
 
-extern pthread_t *hilo_planif_corto_plazo;
-extern pthread_t *hilo_planif_largo_plazo;
+extern pthread_t *hilo_corto_plazo;
+extern pthread_t *hilo_largo_plazo;
 
 // luego para el checkpoint 3 le agregamos SUSP BLOCK Y SUSP READY
+
+//ESTADOS
 typedef enum{
-    NEW,
+    NEW = 0,
     READY,
     EXEC,
     BLOCK,
     EXIT,
+    CANTIDAD_ESTADOS  
 }t_estado_proceso;
 
-
+//PCB
 typedef struct{
     uint32_t pid;
     uint32_t pc;
     t_estado_proceso estado;
+    pthread_mutex_t mutex_pcb; 
 }t_pcb;
 
+
+//PROCESO
 typedef struct {
     t_pcb pcb;
     uint32_t prioridad;
 }t_proceso; // deberia tener algo mas?
 
 
+// CONECTAR CPU
+typedef struct {
+    int      fd_dispatch;    // socket por donde le mandamos procesos
+    int      fd_interrupt;   // socket por donde le mandamos interrupciones
+    uint32_t id;
+    t_proceso* proceso_actual;  // NULL si está libre
+    pthread_mutex_t mutex;
+} t_cpu;
 
+extern t_list*         lista_cpus;
+extern pthread_mutex_t mutex_lista_cpus;
 
-void iniciar_semaforos_planif();
-void iniciar_mutex_planif();
-void iniciar_hilos_planif();
+//INICIALIZAR
 void iniciar_estruct_planif();
+void iniciar_mutex_planif();
+void iniciar_semaforos_planif();
+void iniciar_hilos_planif();
 
+//LIBERACION
 void liberar_memoria_planif();
 void liberar_mutex_planif();
-void liberar_hilos_planif();
 void liberar_semaforos_planif();
+void liberar_hilos_planif();
 
 
 //
