@@ -7,35 +7,41 @@
 #include <utils/hilos/hilos.h>
 #include <atenderCliente/atenderCliente.h>
 #include <planif_largo_plazo/planif_largo_plazo.h>
+#include <planif_corto_plazo/planif_corto_plazo.h>
+#include <planificacion/planificacion.h>
 
 t_config* schedulerConfig;
 configValor valoresScheduler;
+t_log* loggerScheduler; //la hacemos global
 
 //Uso: ./kernel_scheduler [Config] [Path_Inicial]
 int main(int argc, char* argv[]) {
 	if (argc < 3)
     {
-      printf("Faltan parametros\n");
+      printf("Uso: ./kernel_scheduler [Config] [Path_Inicial]\n");
       return EXIT_FAILURE;
     }
 
+	//CONFIG Y LOG
 	schedulerConfig = iniciarConfig(argv[1]);
     copiarConfig();
-
-	t_log* loggerScheduler = iniciarLog("kernel_scheduler.log", "LogKernelScheduler", valoresScheduler.log_level);
+	loggerScheduler = iniciarLog("kernel_scheduler.log", 
+								"LogKernelScheduler",
+								valoresScheduler.log_level);
     log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
 
-
-	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, valoresScheduler.puertoMemoria);	
+	//CONEXION KERNEL MEMORY
+	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, 
+										valoresScheduler.puertoMemoria);	
 	mandarHandshakeSCH(socket_memoria);
 	resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerScheduler);
 	log_info (loggerScheduler, "## Conectado a Kernel Memory");
 
+	//CREAR Y PONER PROCESO INICIAL EN NEW
 	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
 
 	//TODO se vuelve servidor y conecta con la cpu ES UN QUILOMBO por los procesos
 
-	
 	while(1){
 		int socket_cliente = esperar_cliente (loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
 		if (socket_cliente == -1) continue; //Si no hay cliente vuelve al while al principio y espera otro
@@ -47,6 +53,7 @@ int main(int argc, char* argv[]) {
 	}
 	return 0;
 
+	//INICIAR ESTRUCTURAS
     iniciar_semaforos_planif();
     iniciar_mutex_planif();
     iniciar_estruct_planif();
@@ -58,5 +65,6 @@ int main(int argc, char* argv[]) {
 	//...
 
 	liberar_memoria_planif();
+	return 0;
 }
 

@@ -88,4 +88,5 @@ void liberar_hilos_planif();
 //
 void cambiar_estado(t_proceso* proceso, t_estado_proceso nuevo_estado);
 char* estado_a_string(t_estado_proceso estado);
+t_pcb* crear_proceso(uint32_t prioridad);
 #endif

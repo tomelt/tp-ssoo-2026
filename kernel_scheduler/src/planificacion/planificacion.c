@@ -12,12 +12,12 @@ t_list *lista_exit;
 
 
 //---------------- MUTEX --------------------------
-pthread_mutex_t mutex_log;
-pthread_mutex_t mutex_cola_new;
-pthread_mutex_t mutex_lista_ready;
-pthread_mutex_t mutex_lista_bloq;
-pthread_mutex_t mutex_lista_exit;
-pthread_mutex_t mutex_lista_cpus;
+pthread_mutex_t mutex_log = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_cola_new = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_bloq = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_exit = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_cpus = PTHREAD_MUTEX_INITIALIZER;
 //pthread_mutex_t mutex_cola_susp_ready;
 
 //-------------- SEMAFOROS ------------------------
@@ -146,4 +146,21 @@ void cambiar_prioridad(t_proceso* proceso ){
 
 }
 
+static uint32_t pid_counter = 0;
+static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER;
 
+t_pcb* crear_proceso(uint32_t prioridad) {
+
+    t_pcb* proceso = malloc(sizeof(t_pcb));
+
+    pthread_mutex_lock(&mutex_pid);
+    proceso->pid = pid_counter++;
+    pthread_mutex_unlock(&mutex_pid);
+
+    proceso->pc = 0;
+    proceso->estado = NEW;
+    proceso->prioridad = prioridad;
+    pthread_mutex_init(&proceso->mutex_pcb, NULL);
+
+    return proceso;
+}
