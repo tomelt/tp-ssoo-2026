@@ -12,9 +12,12 @@ void iniciar_planif_largo_plazo(){
 void encolar_en_new(t_proceso* proceso){
     proceso->pcb.estado = NEW;
 
+    monitor_queue_push(monitor_new, proceso);
+    /*
     pthread_mutex_lock(&mutex_cola_new);
     queue_push(cola_new, proceso);
     pthread_mutex_unlock(&mutex_cola_new);
+    */
 
     log_info(loggerScheduler,
             "## (%d) Se crea el proceso - Estado: NEW",
@@ -38,10 +41,12 @@ void* hilo_fn_largo_plazo(void* arg){
 
 t_proceso* sacar_de_new(){
 
+    t_proceso* proceso = monitor_queue_pop(monitor_new);
+    /*
     pthread_mutex_lock(&mutex_cola_new);
     t_proceso* proceso = queue_pop(cola_new);
     pthread_mutex_unlock(&mutex_cola_new);
-
+    */
     return proceso;
 }
 
@@ -49,9 +54,12 @@ void mover_a_ready(t_proceso* proceso) {
 
     cambiar_estado(proceso, READY);     // loggea la transición
 
+    monitor_list_add(monitor_ready, proceso);
+    /*
     pthread_mutex_lock(&mutex_lista_ready);
-        list_add(lista_ready, proceso);
+    list_add(lista_ready, proceso);
     pthread_mutex_unlock(&mutex_lista_ready);
+    */
 
     sem_post(&sem_hay_en_ready); //signal al corto plazo
 }
@@ -60,9 +68,12 @@ void mover_a_exit(t_proceso* proceso) {
 
     cambiar_estado(proceso, EXIT);
 
+    monitor_list_add(monitor_exit, proceso);
+    /*
     pthread_mutex_lock(&mutex_lista_exit);
     list_add(lista_exit, proceso);
     pthread_mutex_unlock(&mutex_lista_exit);
+    */
 
     // Acá lógica de liberar memoria y destruir el PCB
     log_info(loggerScheduler,

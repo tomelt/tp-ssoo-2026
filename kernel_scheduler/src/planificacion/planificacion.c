@@ -43,11 +43,18 @@ t_list* lista_cpus; // para atender las cpus
 
 void iniciar_estruct_planif()
 {
+    monitor_new   = monitor_queue_create();
+    monitor_ready = monitor_list_create();
+    monitor_bloq  = monitor_list_create();
+    monitor_exit  = monitor_list_create();
+    monitor_cpus  = monitor_list_create();
+    /*
     cola_new = queue_create();
     lista_ready = list_create();
     lista_bloq = list_create();
     lista_exit = list_create();
     lista_cpus = list_create();
+    */
     //cola_susp_ready = queue_create();
     //lista_susp_bloq = list_create();
 }
@@ -59,7 +66,7 @@ void iniciar_hilos_planif(){
     //hilo_planif_mediano_plazo = malloc(sizeof(pthread_t));
 }
 
-
+/*
 void iniciar_mutex_planif() {
     pthread_mutex_init(&mutex_log,          NULL);
     pthread_mutex_init(&mutex_cola_new,     NULL);
@@ -68,6 +75,7 @@ void iniciar_mutex_planif() {
     pthread_mutex_init(&mutex_lista_exit,   NULL);
     pthread_mutex_init(&mutex_lista_cpus,   NULL);
 }
+*/
 
 void iniciar_semaforos_planif() {
     sem_init(&sem_llegada_a_new,  0, 0);
@@ -78,12 +86,19 @@ void iniciar_semaforos_planif() {
 void liberar_memoria_planif()
 {
     //Ir agregando free/destroy
+    monitor_queue_destroy(monitor_new);
+    monitor_list_destroy(monitor_ready);
+    monitor_list_destroy(monitor_bloq);
+    monitor_list_destroy(monitor_exit);
+    monitor_list_destroy(monitor_cpus);
 
+    /*
     queue_destroy(cola_new);
     list_destroy(lista_ready);
     list_destroy(lista_bloq);
     list_destroy(lista_exit);
     list_destroy(lista_cpus);
+    */
     //queue_destroy(cola_susp_ready);
     //list_destroy(lista_susp_bloq);
 
@@ -93,6 +108,7 @@ void liberar_memoria_planif()
 
 }    
 
+/*
 void liberar_mutex_planif() {
     pthread_mutex_destroy(&mutex_log);
     pthread_mutex_destroy(&mutex_cola_new);
@@ -101,7 +117,7 @@ void liberar_mutex_planif() {
     pthread_mutex_destroy(&mutex_lista_exit);
     pthread_mutex_destroy(&mutex_lista_cpus);
 }
-
+*/
 
 void liberar_semaforos_planif() {
     sem_destroy(&sem_llegada_a_new);
@@ -125,7 +141,8 @@ void cambiar_estado(t_proceso* proceso, t_estado_proceso nuevo_estado){
 
     log_info(loggerScheduler, 
             "## (%d) Pasa del estado %s al estado %s", 
-            proceso->pcb.pid, estado_a_string(anterior), 
+            proceso->pcb.pid, 
+            estado_a_string(anterior), 
             estado_a_string(nuevo_estado));
 }
 

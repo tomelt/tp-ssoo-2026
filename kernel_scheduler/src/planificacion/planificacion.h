@@ -9,19 +9,29 @@
 #include <semaphore.h>
 #include <stdint.h>
 #include <commons/log.h>
+#include <monitor/monitor.h>
 
 extern t_log* loggerScheduler;
 
+extern t_monitor_queue* monitor_new;
+extern t_monitor_list*  monitor_ready;
+extern t_monitor_list*  monitor_bloq;
+extern t_monitor_list*  monitor_exit;
+extern t_monitor_list*  monitor_cpus;
+
+/* LOS MONITORES REEMPLAZAN ESTO
 extern t_queue *cola_new;
 extern t_list *lista_ready;
 extern t_list *lista_bloq;
 extern t_list *lista_exit;
 
-extern pthread_mutex_t mutex_log;
 extern pthread_mutex_t mutex_cola_new;
 extern pthread_mutex_t mutex_lista_ready;
 extern pthread_mutex_t mutex_lista_bloq;
 extern pthread_mutex_t mutex_lista_exit;
+*/
+
+extern pthread_mutex_t mutex_log; //no se si es necesario pq me parece q los logs ya tienen mutex de por si
 
 extern sem_t sem_llegada_a_new;
 extern sem_t sem_hay_en_ready;
@@ -31,6 +41,10 @@ extern sem_t hay_procesos_en_ready;
 
 extern pthread_t *hilo_corto_plazo;
 extern pthread_t *hilo_largo_plazo;
+
+static uint32_t pid_counter = 0;
+static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER;
+
 
 // luego para el checkpoint 3 le agregamos SUSP BLOCK Y SUSP READY
 
@@ -85,7 +99,7 @@ void liberar_semaforos_planif();
 void liberar_hilos_planif();
 
 
-//
+
 void cambiar_estado(t_proceso* proceso, t_estado_proceso nuevo_estado);
 char* estado_a_string(t_estado_proceso estado);
 t_pcb* crear_proceso(uint32_t prioridad);

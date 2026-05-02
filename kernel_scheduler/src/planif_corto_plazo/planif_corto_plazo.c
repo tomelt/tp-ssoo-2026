@@ -64,14 +64,36 @@ void desalojar_por_fin_de_quantum(t_proceso* proceso){
 }
 
 t_proceso* sacar_de_ready(){
-    
+
+    return monitor_list_remove(monitor_ready, 0);
+    /*
     pthread_mutex_lock(&mutex_lista_ready);
     t_proceso* proceso = list_remove(lista_ready,0);
     pthread_mutex_unlock(&mutex_lista_ready);
 
     return proceso; 
+    */
 }
 
+t_cpu* obtener_cpu_libre() {
+    t_cpu* libre = NULL;
+    
+    pthread_mutex_lock(&monitor_cpus->mutex);
+        for (int i = 0; i < list_size(monitor_cpus->list); i++) {
+            t_cpu* cpu = list_get(monitor_cpus->list, i);
+            pthread_mutex_lock(&cpu->mutex);
+                if (cpu->proceso_actual == NULL) {
+                    libre = cpu;
+                    pthread_mutex_unlock(&cpu->mutex);
+                    break;
+                }
+            pthread_mutex_unlock(&cpu->mutex);
+        }
+    pthread_mutex_unlock(&monitor_cpus->mutex);
+    
+    return libre;
+}
+/*
 t_cpu* obtener_cpu_libre() {
     t_cpu* libre = NULL;
     pthread_mutex_lock(&mutex_lista_cpus);
@@ -88,3 +110,4 @@ t_cpu* obtener_cpu_libre() {
     pthread_mutex_unlock(&mutex_lista_cpus);
     return libre;
 }
+*/
