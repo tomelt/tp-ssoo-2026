@@ -45,10 +45,11 @@ char* obtener_instruccion(int pid, int pc) {
 
 void manejar_crear_proceso(t_buffer* buffer) {
     int pid = buffer_leer_uint32(buffer);
-    char* path = buffer_leer_string(buffer);
+    uint32_t longitud_path = buffer_leer_uint32(buffer);
+    char* path = buffer_leer_string(buffer, longitud_path);
 
     t_list* instrucciones = cargar_instrucciones(path);
-    guardar_instrucciones(pid, instrucciones);
+    //guardar_instrucciones(pid, instrucciones);
 }
 
 void manejar_pedir_instruccion(int socket, t_buffer* buffer) {
@@ -58,7 +59,7 @@ void manejar_pedir_instruccion(int socket, t_buffer* buffer) {
     char* instruccion = obtener_instruccion(pid, pc);
 
     t_paquete* resp = crear_paquete(INSTRUCCION);
-    buffer_agregar_string(resp->buffer, instruccion);
+    buffer_agregar_string(resp->buffer, strlen(instruccion) + 1,instruccion);
 
     enviar_paquete(resp, socket);
     eliminar_paquete(resp);

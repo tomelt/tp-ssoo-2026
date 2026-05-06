@@ -19,7 +19,7 @@ void crear_contexto(uint32_t pid) {
     ctx->tabla_segmentos = malloc(sizeof(t_tabla_segmentos));
     ctx->tabla_segmentos->segmentos = list_create();
 
-    char* key = pid;
+    char* key = string_itoa(pid);
 
     dictionary_put(contextos, key, ctx);
 }
@@ -29,7 +29,7 @@ void crear_contexto(uint32_t pid) {
 t_contexto_ejecucion* obtener_contexto(uint32_t pid) {
 
     char key[20];
-    generar_key_temp(pid, key);
+    //generar_key_temp(pid, key);
 
     return dictionary_get(contextos, key);
 }
@@ -39,7 +39,7 @@ t_contexto_ejecucion* obtener_contexto(uint32_t pid) {
 void actualizar_contexto(t_contexto_ejecucion* nuevo_ctx) {
 
     char key[20];
-    generar_key_temp(nuevo_ctx->pid, key);
+    //generar_key_temp(nuevo_ctx->pid, key);
 
     t_contexto_ejecucion* viejo = dictionary_get(contextos, key);
 
@@ -56,7 +56,7 @@ void actualizar_contexto(t_contexto_ejecucion* nuevo_ctx) {
 void eliminar_contexto(uint32_t pid) {
 
     char key[20];
-    generar_key_temp(pid, key);
+    //generar_key_temp(pid, key);
 
     t_contexto_ejecucion* ctx = dictionary_remove(contextos, key);
 

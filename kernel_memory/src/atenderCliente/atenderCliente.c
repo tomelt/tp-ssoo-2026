@@ -18,7 +18,7 @@ void* hilo_atender_cliente(void* arg) {
             return NULL;
         }
 
-        actuar_segun_opcode(paquete);
+        actuar_segun_opcode(socket, paquete, logger);
 
         eliminar_paquete(paquete);
     }
@@ -45,7 +45,7 @@ void atenderClienteMemoria(int socket_cliente, t_log* loggerMemoria){
         uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
         log_info(loggerMemoria, "## Memory Stick de %u bytes Conectada", tamanio);
         confirmarHandshake(socket_cliente);
-        agregar_a_lista_de_ms(socket_cliente, tamanio);
+        //agregar_a_lista_de_ms(socket_cliente, tamanio);
         break;
 
     case SWAP_HANDSHAKE: 
@@ -56,7 +56,7 @@ void atenderClienteMemoria(int socket_cliente, t_log* loggerMemoria){
         break;
 
     case KS_HANDSHAKE:
-        log_info(loggerMemoria, "## Kernel Scheduler Conectado - FD del socket: %d", socketCliente);
+        log_info(loggerMemoria, "## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
         confirmarHandshake(socket_cliente);
         break;
 
@@ -69,17 +69,18 @@ void atenderClienteMemoria(int socket_cliente, t_log* loggerMemoria){
 
 }
 
-void actuar_segun_opcode(t_paquete* paquete){
-    switch(paquete.opcode){
+void actuar_segun_opcode(int socket, t_paquete* paquete, t_log* logger){
+    switch(paquete->opcode){
          case CREAR_PROCESO:
             int pid = buffer_leer_uint32(paquete->buffer);
-            char* path = buffer_leer_string(paquete->buffer);
+            uint32_t longitud_path = buffer_leer_uint32(paquete->buffer);
+            char* path = buffer_leer_string(paquete->buffer, longitud_path);
             crear_contexto(pid);          
-            crear_proceso(pid, path);     
+            //crear_proceso(pid, path);     
            break;
 
        case PEDIR_INSTRUCCION:
-           manejo_pedir_instruccion(socket, paquete->buffer);
+           //manejo_pedir_instruccion(socket, paquete->buffer);
            break;
 
        case PEDIR_ESPACIO_LIBRE:

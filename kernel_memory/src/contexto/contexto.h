@@ -3,16 +3,13 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <commons/collections/list.h>
+#include <commons/string.h>
 #include <commons/collections/dictionary.h>
 
 
-typedef struct {
-    uint32_t pid;
-    t_registros_cpu registros;
-    t_tabla_segmentos* tabla_segmentos;
-} t_contexto_ejecucion;
 
 typedef struct {
     uint32_t pc;        // Program Counter, indica la próxima instrucción a ejecuta 
@@ -37,6 +34,12 @@ typedef struct {
 typedef struct {
     t_list* segmentos;   
 } t_tabla_segmentos;
+
+typedef struct {
+    uint32_t pid;
+    t_registros_cpu registros;
+    t_tabla_segmentos* tabla_segmentos;
+} t_contexto_ejecucion;
 
 void iniciar_contextos();
 void crear_contexto(uint32_t);
