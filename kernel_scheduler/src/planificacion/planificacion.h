@@ -1,54 +1,50 @@
 #ifndef PLANIFICACION_H_
 #define PLANIFICACION_H_
+
 #include <stdlib.h>
 #include <stdio.h>
+#include <semaphore.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdbool.h>//
+
 #include <commons/collections/queue.h>
 #include <commons/collections/list.h>
-#include <pthread.h>
 #include <commons/process.h>
-#include <semaphore.h>
-#include <stdint.h>
 #include <commons/log.h>
+
 #include <monitor/monitor.h>
 
+
+/* ===== LOGGER ===== */
 extern t_log* loggerScheduler;
 
+
+
+/* ===== MONITORES ===== */
 extern t_monitor_queue* monitor_new;
 extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
+extern t_monitor_list* monitor_ios;
 
-/* LOS MONITORES REEMPLAZAN ESTO
-extern t_queue *cola_new;
-extern t_list *lista_ready;
-extern t_list *lista_bloq;
-extern t_list *lista_exit;
 
-extern pthread_mutex_t mutex_cola_new;
-extern pthread_mutex_t mutex_lista_ready;
-extern pthread_mutex_t mutex_lista_bloq;
-extern pthread_mutex_t mutex_lista_exit;
-*/
 
-extern pthread_mutex_t mutex_log; //no se si es necesario pq me parece q los logs ya tienen mutex de por si
-
-extern sem_t sem_llegada_a_new;
-extern sem_t sem_hay_en_ready;
+/* ===== SEMAFOROS ===== */
+extern sem_t sem_procesos_en_new;
+extern sem_t sem_procesos_en_ready;
 extern sem_t sem_cpu_disponible;
-extern sem_t llegada_proceso;
-extern sem_t hay_procesos_en_ready;
-
-extern pthread_t *hilo_corto_plazo;
-extern pthread_t *hilo_largo_plazo;
-
-static uint32_t pid_counter = 0;
-static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER;
 
 
-// luego para el checkpoint 3 le agregamos SUSP BLOCK Y SUSP READY
 
-//ESTADOS
+/* ===== HILOS PLANIFICADORES ===== */
+extern pthread_t hilo_planif_corto_plazo;
+extern pthread_t hilo_planif_largo_plazo;
+
+
+
+/* ===== ESTADOS ===== */
 typedef enum{
     NEW = 0,
     READY,
@@ -58,49 +54,70 @@ typedef enum{
     CANTIDAD_ESTADOS  
 }t_estado_proceso;
 
-//PCB
+
+
+/* ===== PCB & PROCESO ===== */
 typedef struct{
     uint32_t pid;
     uint32_t pc;
     t_estado_proceso estado;
-    pthread_mutex_t mutex_pcb; 
+    //pthread_mutex_t mutex_pcb; // necesario?
 }t_pcb;
 
-
-//PROCESO
 typedef struct {
     t_pcb pcb;
     uint32_t prioridad;
-}t_proceso; // deberia tener algo mas?
+    char* path_instrucciones; 
+}t_proceso; 
 
 
-// CONECTAR CPU
+
+/* ===== CPU & IO ===== */
 typedef struct {
-    int      fd_dispatch;    // socket por donde le mandamos procesos
+    int      fd_dispatch;    // socket por donde le mandamos procesos a ejecutar
     int      fd_interrupt;   // socket por donde le mandamos interrupciones
     uint32_t id;
     t_proceso* proceso_actual;  // NULL si está libre
-    pthread_mutex_t mutex;
+    pthread_mutex_t mutex;  
 } t_cpu;
+typedef struct{
+    char* tipo; // SLEEP STDIN STDOUT
+    int fd;
+    bool ocupada;
+    t_queue* cola_bloqueados; 
+    pthread_mutex_t mutex;
 
-extern t_list*         lista_cpus;
-extern pthread_mutex_t mutex_lista_cpus;
+}t_io;
 
-//INICIALIZAR
+
+
+/* ===== INICIALIZACION ===== */
 void iniciar_estruct_planif();
 void iniciar_mutex_planif();
 void iniciar_semaforos_planif();
-void iniciar_hilos_planif();
+//void iniciar_hilos_planif();
 
-//LIBERACION
+
+
+/* ===== LIBERACION ===== */
 void liberar_memoria_planif();
 void liberar_mutex_planif();
 void liberar_semaforos_planif();
-void liberar_hilos_planif();
+//void liberar_hilos_planif();
 
 
 
 void cambiar_estado(t_proceso* proceso, t_estado_proceso nuevo_estado);
 char* estado_a_string(t_estado_proceso estado);
-t_pcb* crear_proceso(uint32_t prioridad);
+
+t_proceso* crear_proceso(uint32_t prioridad, char* path_instrucciones);
+
+void cargar_algoritmo_planificacion();
+
+void registrar_cpu(uint32_t id_cpu, int socket_dispatch);
+void registrar_io(char* nombre_io, int socket_io);
+
+t_cpu* buscar_cpu_por_socket_dispatch(int socket_dispatch);
+t_io* buscar_io_por_socket(int socket_io);
+
 #endif

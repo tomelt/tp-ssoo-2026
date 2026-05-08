@@ -5,8 +5,18 @@
 #include <utils/paquetes/paquetes.h>
 #include <pthread.h>
 #include <utils/hilos/hilos.h>
+#include "../planificacion/planificacion.h"
 
 void* hilo_atender_cliente(void*);
 void atenderClienteScheduler(int, t_log*);
+
+void atender_cpu(int socket, t_log* logger);
+void atender_io(int socket, t_log* logger);
+
+void paquete_cpu(t_paquete* paquete, int socket, t_log* logger); // abstrae el switch de atender cpu
+void paquete_io(t_paquete* paquete, int socket, t_log* logger); // abstrae el switch de atender io
+
+void responderCpu(t_paquete* paquete,int socket, t_log* logger);
+void responderIo(t_paquete* paquete,int socket, t_log* logger);
 
 #endif

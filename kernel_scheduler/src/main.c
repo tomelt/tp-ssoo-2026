@@ -11,6 +11,7 @@
 #include <planificacion/planificacion.h>
 
 t_config* schedulerConfig;
+int socket_memoria;
 configValor valoresScheduler;
 t_log* loggerScheduler; //la hacemos global
 
@@ -22,6 +23,12 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
 
+	//INICIAR ESTRUCTURAS
+	iniciar_estruct_planif();
+	iniciar_semaforos_planif();
+
+	cargar_algoritmo_planificacion();
+
 	//CONFIG Y LOG
 	schedulerConfig = iniciarConfig(argv[1]);
     copiarConfig();
@@ -30,17 +37,32 @@ int main(int argc, char* argv[]) {
 								valoresScheduler.log_level);
     log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
 
+
+
+
+
+	//...
+
+	
+
 	//CONEXION KERNEL MEMORY
-	int socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, 
+	socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, 
 										valoresScheduler.puertoMemoria);	
 	mandarHandshakeSCH(socket_memoria);
 	resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerScheduler);
 	log_info (loggerScheduler, "## Conectado a Kernel Memory");
 
+
+	iniciar_planif_largo_plazo();
+	iniciar_planif_corto_plazo();
+
 	//CREAR Y PONER PROCESO INICIAL EN NEW
+	t_proceso* proceso_inicial = crear_proceso(0, argv[2]); // antes de server?
+	encolar_en_new(proceso_inicial);
 	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
 
 	//TODO se vuelve servidor y conecta con la cpu ES UN QUILOMBO por los procesos
+
 
 	while(1){
 		int socket_cliente = esperar_cliente (loggerScheduler, "Kernel Scheduler", socketServidorScherduler);
@@ -51,20 +73,10 @@ int main(int argc, char* argv[]) {
     	pthread_create(&hiloCliente, NULL, hilo_atender_cliente, (void*)args);
     	pthread_detach(hiloCliente);
 	}
-	return 0;
+	
+	//liberar_memoria_planif();
 
-	//INICIAR ESTRUCTURAS
-    iniciar_semaforos_planif();
-    iniciar_mutex_planif();
-    iniciar_estruct_planif();
-    iniciar_hilos_planif();
 
-	iniciar_planif_largo_plazo();
-	iniciar_planif_corto_plazo();
-
-	//...
-
-	liberar_memoria_planif();
 	return 0;
 }
 
