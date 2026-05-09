@@ -32,6 +32,7 @@ int main(int argc, char* argv[]) {
         t_paquete* paquete = recibir_paquete(socket_scheduler);
         if(paquete == NULL){
             log_error(loggerIo, "Se desconecto Kernel Scheduler");
+            break;
         }
 
         switch (paquete->opcode)
@@ -46,7 +47,7 @@ int main(int argc, char* argv[]) {
             ejecutarStdout(paquete, socket_scheduler, loggerIo);
             break;
         default:
-            log_warning(loggerIo, "Opcode desconocido", paquete->opcode);
+            log_warning(loggerIo, "Opcode desconocido %d", paquete->opcode);
             break;
         }
         eliminar_paquete(paquete);

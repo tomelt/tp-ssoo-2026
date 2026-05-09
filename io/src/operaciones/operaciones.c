@@ -30,8 +30,8 @@ void ejecutarStdin(t_paquete* paquete, int socket_scheduler, t_log* logger){
 
     if (entrada != NULL) {
         uint32_t largo = strlen(entrada);
-        if (largo > cantidad) {
-            memcpy(datos, entrada, cantidad);
+        if (largo > cantidadCaracteres) {
+            memcpy(datos, entrada, cantidadCaracteres);
         } else {
             memcpy(datos, entrada, largo);
         }
@@ -41,9 +41,9 @@ void ejecutarStdin(t_paquete* paquete, int socket_scheduler, t_log* logger){
     log_info(logger, "## PID: %u - Fin de IO", pid);
 
     t_paquete* respuesta = crear_paquete(IO_FIN);
-    adherir_buffer(respuesta, sizeof(uint32_t) + cantidad);
+    adherir_buffer(respuesta, sizeof(uint32_t) + cantidadCaracteres);
     buffer_agregar_uint32(respuesta->buffer, pid);
-    agregar_a_buffer(respuesta->buffer, datos, cantidad);
+    agregar_a_buffer(respuesta->buffer, datos, cantidadCaracteres);
     enviar_paquete(respuesta, socket_scheduler);
 
     free(datos);
