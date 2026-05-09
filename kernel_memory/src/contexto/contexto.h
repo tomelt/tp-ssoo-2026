@@ -18,7 +18,7 @@ typedef struct {
     uint8_t cx;         
     uint8_t dx;         
     uint32_t eax;       
-    uint8_t ebx;        
+    uint32_t ebx;        
     uint32_t ecx;       
     uint32_t edx;       
     uint32_t si;        // Contiene la dirección lógica de memoria de origen

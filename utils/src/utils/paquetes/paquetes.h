@@ -18,7 +18,8 @@ typedef enum {
     MS_HANDSHAKE,
     SWAP_HANDSHAKE,
     IO_HANDSHAKE,
-
+    CPU_DISPATCH_HANDSHAKE,
+    CPU_INTERRUPT_HANDSHAKE,
     //KERNEL_MEMORY
     INSTRUCCION,
     CREAR_PROCESO,
@@ -26,9 +27,22 @@ typedef enum {
     PEDIR_ESPACIO_LIBRE,
     LEER_MEMORIA,
     ESCRIBIR_MEMORIA,
-    
-} t_opcode;
+    //CPU -> MEMORY
+    PEDIR_CONTEXTO,
+    ACTUALIZAR_CONTEXTO,
 
+    //SCHEDULER -> CPU
+    INTERRUPCION_FIN_QUANTUM, //
+    DISPATCH_PROCESO,
+    //CPU -> SCHEDULER
+    FIN_PROCESO,
+    CPU_FIN_QUANTUM, //
+    //IO
+    IO_SLEEP,
+    IO_STDIN,
+    IO_STDOUT,
+    IO_FIN
+} t_opcode;
 typedef struct
 {
   uint32_t size;
