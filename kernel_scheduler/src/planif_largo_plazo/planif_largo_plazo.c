@@ -28,7 +28,7 @@ void* hilo_fn_largo_plazo(void* arg){
         t_proceso* proceso = sacar_de_new();
         if (proceso == NULL) continue; //para que no se bloquee
 
-        mover_a_ready(proceso);
+        mover_new_a_ready(proceso);
     }
     return NULL;
 }
@@ -51,7 +51,7 @@ void mover_a_ready(t_proceso *proceso)
 
 void mover_new_a_ready(t_proceso *proceso){
 
-    enviar_crear_proceso_a_memory(socket_memoria, proceso); // cre efectivamente el espacio de memoria
+    enviar_crear_proceso_a_memory(socket_memoria, proceso); // crea efectivamente el espacio de memoria
     mover_a_ready(proceso);
     
 }

@@ -13,7 +13,7 @@ void* hilo_fn_largo_plazo(void* arg);
 
 void encolar_en_new(t_proceso* proceso);
 void mover_a_ready(t_proceso* proceso);  // solo mueve a ready (me sirve para desalojo que no quiero crear un proceso solo moverlo)
-void mover_de_new_a_ready(t_proceso *proceso);// le dice al memory que cree el proceso y mueve a ready
+void mover_new_a_ready(t_proceso *proceso);// le dice al memory que cree el proceso y mueve a ready
 t_proceso *sacar_de_new();
 void mover_a_exit(t_proceso* proceso);
 
