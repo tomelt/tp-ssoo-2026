@@ -34,6 +34,46 @@ void atenderClienteScheduler(int socket, t_log* logger){
         atender_io(socket, logger);
 
         break;
+    
+    case MUTEX_CREATE_OP:
+    {
+        uint32_t tam = buffer_leer_uint32(paquete->buffer);
+        char* nombre = buffer_leer_string(paquete->buffer, tam);
+
+        log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE",
+                cpu->proceso_actual->pcb.pid);
+
+        mutex_create(nombre);
+        free(nombre);
+        break;
+    }
+
+    case MUTEX_LOCK_OP:
+    {
+        uint32_t tam = buffer_leer_uint32(paquete->buffer);
+        char* nombre = buffer_leer_string(paquete->buffer, tam);
+
+        log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK",
+                cpu->proceso_actual->pcb.pid);
+
+        mutex_lock(nombre, cpu);
+        free(nombre);
+        break;
+    }
+
+    case MUTEX_UNLOCK_OP:
+    {
+        uint32_t tam = buffer_leer_uint32(paquete->buffer);
+        char* nombre = buffer_leer_string(paquete->buffer, tam);
+
+        log_info(logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK",
+                cpu->proceso_actual->pcb.pid);
+
+        mutex_unlock(nombre, cpu);
+        free(nombre);
+        break;
+    }
+    
     default:
         log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
         eliminar_paquete(paquete);

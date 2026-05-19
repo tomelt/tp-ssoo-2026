@@ -40,7 +40,15 @@ typedef enum {
     IO_SLEEP,
     IO_STDIN,
     IO_STDOUT,
-    IO_FIN
+    IO_FIN,
+
+    //MUTEX
+    MUTEX_CREATE_OP,
+    MUTEX_LOCK_OP,
+    MUTEX_UNLOCK_OP,
+    MUTEX_OK,
+    MUTEX_BLOQUEADO
+    
 } t_opcode;
 
 

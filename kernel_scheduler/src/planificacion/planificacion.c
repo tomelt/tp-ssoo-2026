@@ -11,7 +11,7 @@ static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER;
 
 /* ===== MONITORES ===== */
 t_monitor_list *monitor_ios;
-
+t_monitor_list* monitor_mutexes; //para manejo de block y mutex
 
 /* ===== SEMAFOROS ===== */
 sem_t sem_procesos_en_new;
@@ -41,6 +41,8 @@ void iniciar_estruct_planif()
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
     monitor_ios = monitor_list_create();
+    monitor_mutexes = monitor_list_create();
+
 }
 
 
@@ -62,6 +64,7 @@ void liberar_memoria_planif()
     
     monitor_list_destroy(monitor_cpus);
     monitor_list_destroy(monitor_ios);
+    monitor_list_destroy(monitor_mutexes);
 
     liberar_semaforos_planif();
     // liberar_mutex_planif();
@@ -222,4 +225,126 @@ t_io* buscar_io_por_socket(int socket_io)
     pthread_mutex_unlock(&monitor_ios->mutex);
 
     return encontrado;
+}
+
+t_mutex_so* buscar_mutex_por_nombre(char* nombre) {
+
+    t_mutex_so* encontrado = NULL;
+
+    pthread_mutex_lock(&monitor_mutexes->mutex);
+
+    for (int i = 0; i < list_size(monitor_mutexes->list); i++) {
+        t_mutex_so* m = list_get(monitor_mutexes->list, i);
+        if (strcmp(m->nombre, nombre) == 0) {
+            encontrado = m;
+            break;
+        }
+    }
+
+    pthread_mutex_unlock(&monitor_mutexes->mutex);
+
+    return encontrado;
+}
+
+void mutex_create(char* nombre) {
+    // Si ya existe no lo recreamos
+    if (buscar_mutex_por_nombre(nombre) != NULL) {
+        log_warning(loggerScheduler, "MUTEX_CREATE: '%s' ya existe", nombre);
+        return;
+    }
+
+    t_mutex_so* m = malloc(sizeof(t_mutex_so));
+
+    m->nombre = strdup(nombre);
+    m->duenio = NULL;
+    m->cola_esperando = queue_create();
+
+    pthread_mutex_init(&m->mutex, NULL);
+
+    monitor_list_add(monitor_mutexes, m);
+
+    log_info(loggerScheduler, "## Mutex '%s' creado", nombre);
+}
+
+void mutex_lock(char* nombre, t_cpu* cpu) {
+    t_mutex_so* m = buscar_mutex_por_nombre(nombre);
+    if (m == NULL) {
+        log_error(loggerScheduler, "MUTEX_LOCK: mutex '%s' no existe", nombre);
+        return;
+    }
+
+    pthread_mutex_lock(&m->mutex);
+
+    if (m->duenio == NULL) {
+        // Mutex libre: el proceso lo toma y sigue ejecutando
+        m->duenio = cpu->proceso_actual;
+        pthread_mutex_unlock(&m->mutex);
+
+        log_info(loggerScheduler, "## (%d) Toma el Mutex %s",
+                 cpu->proceso_actual->pcb.pid, nombre);
+
+        // Avisarle a la CPU que puede seguir
+        t_paquete* respuesta = crear_paquete(MUTEX_OK);
+        adherir_buffer(respuesta, 0);
+        enviar_paquete(respuesta, cpu->fd_dispatch);
+
+    } else {
+        // Mutex ocupado: bloquear el proceso
+        t_proceso* proceso = cpu->proceso_actual;
+
+        queue_push(m->cola_esperando, proceso);
+        pthread_mutex_unlock(&m->mutex);
+
+        // Sacar de la CPU antes de cambiar estado
+        pthread_mutex_lock(&cpu->mutex);
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+
+        cambiar_estado(proceso, BLOCK);
+        monitor_list_add(monitor_bloq, proceso);
+
+        log_info(loggerScheduler, "## (%d) Bloqueado esperando Mutex %s",
+                 proceso->pcb.pid, nombre);
+
+        // Avisarle a la CPU que el proceso fue bloqueado 
+        t_paquete* respuesta = crear_paquete(MUTEX_BLOQUEADO);
+        adherir_buffer(respuesta, 0);
+        enviar_paquete(respuesta, cpu->fd_dispatch);
+
+        sem_post(&sem_cpu_disponible); // la CPU quedó libre
+    }
+}
+
+void mutex_unlock(char* nombre, t_cpu* cpu) {
+    t_mutex_so* m = buscar_mutex_por_nombre(nombre);
+    if (m == NULL) {
+        log_error(loggerScheduler, "MUTEX_UNLOCK: mutex '%s' no existe", nombre);
+        return;
+    }
+
+    pthread_mutex_lock(&m->mutex);
+
+    log_info(loggerScheduler, "## (%d) Libera el Mutex %s",
+             cpu->proceso_actual->pcb.pid, nombre);
+
+    if (queue_is_empty(m->cola_esperando)) {
+        // Nadie esperaba: mutex queda libre
+        m->duenio = NULL;
+        pthread_mutex_unlock(&m->mutex);
+
+    } else {
+        // Hay alguien esperando: le damos el mutex
+        t_proceso* siguiente = queue_pop(m->cola_esperando);
+        m->duenio = siguiente;
+        pthread_mutex_unlock(&m->mutex);
+
+        // Sacarlo de bloqueados y mandarlo a ready
+        monitor_list_remove_element(monitor_bloq, siguiente);
+
+        mover_a_ready(siguiente);
+
+        log_info(loggerScheduler, "## (%d) Toma el Mutex %s ",
+                 siguiente->pcb.pid, nombre);
+    }
+
 }

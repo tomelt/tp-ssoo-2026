@@ -89,7 +89,20 @@ typedef struct{
 
 }t_io;
 
+// Administrar bloqueo y mutex
+typedef struct {
+    char*      nombre;
+    t_proceso* duenio;          // NULL si esta disponible
+    t_queue*   cola_esperando;  // procesos bloqueados esperando este mutex
+    pthread_mutex_t mutex;      // para proteger esta estructura
+} t_mutex_so;
 
+extern t_monitor_list* monitor_mutexes;
+
+t_mutex_so* buscar_mutex_por_nombre(char* nombre);
+void        mutex_create(char* nombre);
+void        mutex_lock  (char* nombre, t_cpu* cpu);
+void        mutex_unlock(char* nombre, t_cpu* cpu);
 
 /* ===== INICIALIZACION ===== */
 void iniciar_estruct_planif();
