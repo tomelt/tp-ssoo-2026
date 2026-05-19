@@ -10,7 +10,7 @@ static uint32_t pid_counter = 0;
 static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER; 
 
 /* ===== MONITORES ===== */
-t_monitor_list *monitor_ios;
+//t_monitor_list *monitor_ios;
 t_monitor_list* monitor_mutexes; //para manejo de block y mutex
 
 /* ===== SEMAFOROS ===== */
@@ -40,7 +40,7 @@ void iniciar_estruct_planif()
     monitor_bloq = monitor_list_create();
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
-    monitor_ios = monitor_list_create();
+    //monitor_ios = monitor_list_create();
     monitor_mutexes = monitor_list_create();
 
 }
@@ -63,7 +63,7 @@ void liberar_memoria_planif()
     monitor_list_destroy(monitor_exit);
     
     monitor_list_destroy(monitor_cpus);
-    monitor_list_destroy(monitor_ios);
+    //monitor_list_destroy(monitor_ios);
     monitor_list_destroy(monitor_mutexes);
 
     liberar_semaforos_planif();
@@ -172,6 +172,10 @@ void registrar_cpu(uint32_t id_cpu, int socket_dispatch)
     sem_post(&sem_cpu_disponible);
 }
 
+t_io* io_sleep  = NULL;
+t_io* io_stdin  = NULL;
+t_io* io_stdout = NULL;
+
 void registrar_io(char* nombre_io, int socket_io)
 {
     t_io* io = malloc(sizeof(t_io));
@@ -179,11 +183,28 @@ void registrar_io(char* nombre_io, int socket_io)
     io->tipo = strdup(nombre_io);
     io->fd = socket_io;
     io->ocupada = false;
+    io->t_proceso_actual = NULL;
     io->cola_bloqueados = queue_create();
 
     pthread_mutex_init(&io->mutex, NULL);
 
-    monitor_list_add(monitor_ios, io);
+    //no haria falta un monito de IOs
+    //monitor_list_add(monitor_ios, io);
+
+    if(strcmp(nombre_io, "SLEEP")  == 0){
+        io_sleep  = io;
+    } 
+    else if (strcmp(nombre_io, "STDIN")  == 0){
+         io_stdin  = io;
+    }
+    else if (strcmp(nombre_io, "STDOUT") == 0){
+         io_stdout = io;
+    }
+    else{
+    log_warning(loggerScheduler, "Tipo de IO desconocido: %s", nombre_io);
+    }
+
+    log_info(loggerScheduler, "## IO %s registrada", nombre_io);
 }
 
 
@@ -209,6 +230,13 @@ t_cpu* buscar_cpu_por_socket_dispatch(int socket_dispatch)
 
 t_io* buscar_io_por_socket(int socket_io)
 {
+    // como hay una instancia de cada uno podria quedar
+    if (io_sleep  != NULL && io_sleep->fd  == socket_io) return io_sleep;
+    if (io_stdin  != NULL && io_stdin->fd  == socket_io) return io_stdin;
+    if (io_stdout != NULL && io_stdout->fd == socket_io) return io_stdout;
+    return NULL;
+
+    /*
     t_io* encontrado = NULL;
 
     pthread_mutex_lock(&monitor_ios->mutex);
@@ -225,6 +253,26 @@ t_io* buscar_io_por_socket(int socket_io)
     pthread_mutex_unlock(&monitor_ios->mutex);
 
     return encontrado;
+    */
+}
+
+void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
+    pthread_mutex_lock(&io->mutex);
+
+    if (!io->ocupada) {
+        io->proceso_actual = proceso;
+        io->ocupada        = true;
+        pthread_mutex_unlock(&io->mutex);
+
+        enviar_sleep_a_io(io, proceso->pcb.pid, proceso->tiempo_sleep);
+
+    } else {
+        queue_push(io->cola_bloqueados, proceso);
+        pthread_mutex_unlock(&io->mutex);
+
+        log_info(loggerScheduler, "## (%d) encolado esperando IO %s",
+                 proceso->pcb.pid, io->tipo);
+    }
 }
 
 t_mutex_so* buscar_mutex_por_nombre(char* nombre) {

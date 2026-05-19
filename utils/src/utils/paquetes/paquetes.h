@@ -42,6 +42,19 @@ typedef enum {
     IO_STDOUT,
     IO_FIN,
 
+    SLEEP_OP,
+    SLEEP_IO,
+
+    /*IO cuando termina el sleep manda un paquete con opcode IO_FIN al Kernel 
+    y el Kernel cuando le manda el pedido usa SLEEP_IO con PID y tiempo.
+    
+    IO se conecta    →  IO  manda IO_SLEEP   →  Kernel registra que es una IO de tipo SLEEP
+
+    Proceso ejecuta SLEEP 3000:
+    CPU              →  CPU manda SLEEP_OP   →  Kernel recibe, bloquea proceso
+    Kernel           →  manda SLEEP_IO       →  IO ejecuta usleep(3000ms)
+    IO termina       →  IO  manda IO_FIN     →  Kernel desbloquea proceso → READY*/
+
     //MUTEX
     MUTEX_CREATE_OP,
     MUTEX_LOCK_OP,

@@ -27,6 +27,7 @@ void atenderClienteScheduler(int socket, t_log* logger){
         eliminar_paquete(paquete); 
         atender_cpu(socket, logger);
         break;
+
     case IO_HANDSHAKE:
         responderIo(paquete,socket, logger);
         confirmarHandshake(socket);
@@ -35,6 +36,46 @@ void atenderClienteScheduler(int socket, t_log* logger){
 
         break;
     
+    case SLEEP_OP:
+    {
+        uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
+
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+
+        log_info(logger, "## (%d) - Solicitó syscall: SLEEP",
+                proceso->pcb.pid);
+
+        // 1. Buscar IO de tipo SLEEP disponible
+        t_io* io = buscar_io_por_tipo("SLEEP");
+        if (io == NULL) {
+            log_error(logger, "No hay IO de tipo SLEEP conectada");
+            
+            mover_a_exit(proceso);
+            sem_post(&sem_cpu_disponible);
+            break;
+        }
+
+        // 2. Pasar proceso a BLOCK
+        cambiar_estado(proceso, BLOCK);
+        monitor_list_add(monitor_bloq, proceso);
+
+        // 3. Registrar en la IO quién está esperando
+        pthread_mutex_lock(&io->mutex);
+        io->proceso_actual = proceso;
+        io->ocupada = true;
+        pthread_mutex_unlock(&io->mutex);
+
+        // 4. Mandar el pedido a la IO
+        enviar_sleep_a_io(io, proceso->pcb.pid, tiempo_ms);
+
+        // 5. CPU queda libre
+        sem_post(&sem_cpu_disponible);
+        break;
+    }
+
     case MUTEX_CREATE_OP:
     {
         uint32_t tam = buffer_leer_uint32(paquete->buffer);
@@ -181,6 +222,33 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         break;
     }
 
+    case SLEEP_OP:
+    {
+        uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
+
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+
+        log_info(logger, "## (%d) - Solicitó syscall: SLEEP",
+                proceso->pcb.pid);
+
+        proceso->tiempo_sleep = tiempo_ms;
+
+        // Pasar a BLOCK y liberar CPU, siempre
+        cambiar_estado(proceso, BLOCK);
+        monitor_list_add(monitor_bloq, proceso);
+        sem_post(&sem_cpu_disponible);
+
+        if (io_sleep == NULL) {
+            log_error(logger, "No hay IO de tipo SLEEP conectada");
+            break;
+        }
+        enviar_o_encolar_io(io_sleep, proceso);
+        break;
+    }
+
     default:
         log_warning(logger, "Opcode inválido para CPU : %d", paquete->opcode);
         break;
@@ -194,12 +262,50 @@ void paquete_io(t_paquete* paquete, int socket, t_log* logger)
     switch (paquete->opcode)
     {
     case IO_FIN:
-        log_info(logger, "IO finalizó operación");
+    {
+        // Encontrar la IO por socket
+        t_io* io = buscar_io_por_socket(socket);
+        if (io == NULL) {
+            log_error(logger, "IO_FIN: no se encontró la IO");
+            break;
+        }
+
+        // Recuperar proceso que estaba ejecutando
+        pthread_mutex_lock(&io->mutex);
+        t_proceso* proceso = io->proceso_actual;
+        io->proceso_actual = NULL;
+        pthread_mutex_unlock(&io->mutex);
+
+        if (proceso == NULL) {
+            log_error(logger, "IO_FIN: no había proceso esperando");
+            break;
+        }
+
+        //Mover a READY
+        log_info(logger, "## (%d) finalizó IO y pasa a READY",
+                proceso->pcb.pid);
+        monitor_list_remove_element(monitor_bloq, proceso);
+        mover_a_ready(proceso);
+
+        //Ver si hay alguien esperando en la cola
+        pthread_mutex_lock(&io->mutex);
+        t_proceso* siguiente = queue_pop(io->cola_bloqueados);
+
+        if (siguiente != NULL) {
+            io->proceso_actual = siguiente;
+            io->ocupada        = true;
+            pthread_mutex_unlock(&io->mutex);
+
+            enviar_sleep_a_io(io, siguiente->pcb.pid, siguiente->tiempo_sleep);
+        } else {
+            io->ocupada = false;
+            pthread_mutex_unlock(&io->mutex);
+        }
         break;
+    }
 
     default:
         log_warning(logger, "Opcode inválido para IO: %d", paquete->opcode);
         break;
-    }
-    
+        
 }

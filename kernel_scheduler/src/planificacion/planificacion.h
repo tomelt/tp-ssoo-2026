@@ -19,7 +19,10 @@
 /* ===== LOGGER ===== */
 extern t_log* loggerScheduler;
 
-
+// IOs
+extern t_io* io_sleep;
+extern t_io* io_stdin;
+extern t_io* io_stdout;
 
 /* ===== MONITORES ===== */
 extern t_monitor_queue* monitor_new;
@@ -27,7 +30,7 @@ extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
-extern t_monitor_list* monitor_ios;
+//extern t_monitor_list* monitor_ios;
 
 
 
@@ -84,6 +87,7 @@ typedef struct{
     char* tipo; // SLEEP STDIN STDOUT
     int fd;
     bool ocupada;
+    t_proceso* t_proceso_actual;
     t_queue* cola_bloqueados; 
     pthread_mutex_t mutex;
 
@@ -132,5 +136,6 @@ void registrar_io(char* nombre_io, int socket_io);
 
 t_cpu* buscar_cpu_por_socket_dispatch(int socket_dispatch);
 t_io* buscar_io_por_socket(int socket_io);
+void enviar_o_encolar_io(t_io* io, t_proceso* proceso);
 
 #endif
