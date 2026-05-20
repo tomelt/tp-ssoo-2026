@@ -60,6 +60,10 @@ typedef struct
     t_pcb pcb;
     uint32_t prioridad;
     char *path_instrucciones;
+
+    uint32_t tiempo_sleep_io;          // para SLEEP.
+    uint32_t direccion_logica_io;   // para STDIN y STDOUT.
+    uint32_t tamanio_io;            // para STDIN y STDOUT.
 } t_proceso;
 
 /* ===== CPU & IO ===== */
@@ -75,17 +79,18 @@ typedef struct
 {
     char* tipo; // SLEEP STDIN STDOUT
     int fd;     // socket io
-    bool ocupada;
-    bool conectada;               // True cuando hizo handshake
     t_proceso* proceso_actual;
     t_queue* cola_bloqueados;
     pthread_mutex_t mutex;
 
 } t_io;
 
+/* ===== IO GLOBALES ===== */
 extern t_io* io_sleep;
 extern t_io* io_stdin;
-extern t_io* io_stdout;
+extern t_io* io_stdout; 
+
+
 
 /* ===== INICIALIZACION ===== */
 void iniciar_estruct_planif();
@@ -101,23 +106,27 @@ void liberar_semaforos_planif();
 // void liberar_mutex_planif();
 
 
+
+/* ===== ESTADO/PROCESOS ===== */
 void cambiar_estado(t_proceso *proceso, t_estado_proceso nuevo_estado);
 char *estado_a_string(t_estado_proceso estado);
 t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones);
-
 void cargar_algoritmo_planificacion();
 
+
+/* ===== CPU ===== */
 void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch);
 void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt);
-
 t_cpu *buscar_cpu_por_socket_dispatch(int socket_dispatch);
-
 t_cpu* buscar_cpu_por_id(uint32_t id_cpu);
 t_cpu* crear_cpu(uint32_t id_cpu);
 
 
+/* ===== IO ===== */
 void registrar_io(char *nombre_io, int socket_io);
 t_io *buscar_io_por_socket(int socket_io);
 t_io* buscar_io_por_tipo(char* tipo);
+t_io* crear_io(char* nombre_io, int socket_io);
+void destruir_io(t_io* io);
 
 #endif

@@ -5,7 +5,6 @@
 #include <cargarConfig/cargarConfig.h>
 #include <planif_corto_plazo/planif_corto_plazo.h>
 
-
 t_io* io_sleep;
 t_io* io_stdin;
 t_io* io_stdout;
@@ -15,7 +14,7 @@ static uint32_t pid_counter = 0;
 static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER; 
 
 /* ===== MONITORES ===== */
-t_monitor_list *monitor_ios;
+//t_monitor_list *monitor_ios;
 
 
 /* ===== SEMAFOROS ===== */
@@ -47,6 +46,10 @@ void iniciar_estruct_planif()
     monitor_cpus = monitor_list_create();
     //monitor_ios = monitor_list_create();
 
+    io_sleep = NULL;
+    io_stdin = NULL;
+    io_stdout = NULL;
+
 }
 
 
@@ -67,7 +70,7 @@ void liberar_memoria_planif()
     monitor_list_destroy(monitor_exit);
     
     monitor_list_destroy(monitor_cpus);
-    monitor_list_destroy(monitor_ios);
+    //monitor_list_destroy(monitor_ios);
 
     liberar_semaforos_planif();
     // liberar_mutex_planif();
@@ -125,14 +128,18 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
 
     t_proceso *proceso = malloc(sizeof(t_proceso));
 
-     pthread_mutex_lock(&mutex_pid);
+    pthread_mutex_lock(&mutex_pid);
     proceso->pcb.pid = pid_counter++;
     pthread_mutex_unlock(&mutex_pid);
 
     proceso->pcb.pc = 0;
     proceso->pcb.estado = NEW;
     proceso->prioridad = prioridad;
-    proceso->path_instrucciones = strdup(path_instrucciones); //
+    proceso->path_instrucciones = strdup(path_instrucciones);
+
+    proceso->tiempo_sleep_io = 0;
+    proceso->direccion_logica_io = 0;
+    proceso->tamanio_io = 0;
     return proceso;
 }
 
@@ -177,16 +184,22 @@ t_cpu* buscar_cpu_por_id(uint32_t id_cpu){
 
 void registrar_io(char* nombre_io, int socket_io)
 {
-    t_io* io = malloc(sizeof(t_io));
+    t_io* io = crear_io(nombre_io, socket_io);
 
-    io->tipo = strdup(nombre_io);
-    io->fd = socket_io;
-    io->ocupada = false;
-    io->cola_bloqueados = queue_create();
+    if (strcmp(nombre_io, "SLEEP") == 0) {
+        io_sleep = io;
+    }
+    else if (strcmp(nombre_io, "STDIN") == 0) {
+        io_stdin = io;
+    }
+    else if (strcmp(nombre_io, "STDOUT") == 0) {
+        io_stdout = io;
+    }
+    else {
+        log_error(loggerScheduler, "Tipo de IO invalido");
+    }
 
-    pthread_mutex_init(&io->mutex, NULL);
-
-    monitor_list_add(monitor_ios, io);
+    log_info(loggerScheduler, "## IO %s registrada", nombre_io);
 }
 
 
@@ -212,22 +225,32 @@ t_cpu* buscar_cpu_por_socket_dispatch(int socket_dispatch)
 
 t_io* buscar_io_por_socket(int socket_io)
 {
-    t_io* encontrado = NULL;
-
-    pthread_mutex_lock(&monitor_ios->mutex);
-    for (int i = 0; i < list_size(monitor_ios->list); i++)
-    {
-        t_io* io = list_get(monitor_ios->list, i);
-
-        if (io->fd == socket_io)
-        {
-            encontrado = io;
-            break;
+    if (io_sleep != NULL && io_sleep->fd == socket_io){
+        return io_sleep;
         }
-    }
-    pthread_mutex_unlock(&monitor_ios->mutex);
+    if (io_stdin != NULL && io_stdin->fd == socket_io){
+        return io_stdin;
+        }
+    if (io_stdout != NULL && io_stdout->fd == socket_io){
+        return io_stdout;
+        }
 
-    return encontrado;
+    return NULL;
+}
+
+t_io* buscar_io_por_tipo(char* tipo)
+{
+    if (strcmp(tipo, "SLEEP") == 0){
+        return io_sleep;
+        }
+    if (strcmp(tipo, "STDIN") == 0){
+        return io_stdin;
+        }
+    if (strcmp(tipo, "STDOUT") == 0){
+        return io_stdout;
+        }
+
+    return NULL;
 }
 
 
@@ -285,6 +308,31 @@ bool cpu_esta_lista_para_ejecutar(t_cpu* cpu) {
     return cpu->fd_dispatch != -1 &&
            cpu->fd_interrupt != -1 &&
            cpu->proceso_actual == NULL;
+}
+
+
+t_io* crear_io(char* nombre_io, int socket_io)
+{
+    t_io* io = malloc(sizeof(t_io));
+
+    io->tipo = strdup(nombre_io);
+    io->fd = socket_io;
+    io->proceso_actual = NULL;
+    io->cola_bloqueados = queue_create();
+    pthread_mutex_init(&io->mutex, NULL);
+
+    return io;
+}
+
+void destruir_io(t_io* io)
+{
+    if (io == NULL) {
+        return;
+    }
+    free(io->tipo);
+    queue_destroy(io->cola_bloqueados);
+    pthread_mutex_destroy(&io->mutex);
+    free(io);
 }
 
 // solo esta disponible la cpu si esta completa

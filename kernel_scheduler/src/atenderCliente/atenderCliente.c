@@ -38,6 +38,7 @@ void atenderClienteScheduler(int socket, t_log* logger){
         eliminar_paquete(paquete);
         atender_io(socket, logger);
 
+
         break;
     default:
         log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
@@ -138,6 +139,71 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         desalojar_por_fin_de_quantum(cpu);
         break;
     }
+    case IO_SLEEP:
+    {
+        uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+        log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
+        
+        proceso->tiempo_sleep_io = tiempo_ms;
+        t_io* io = buscar_io_por_tipo("SLEEP");
+        
+        bloquear_proceso_por_io(proceso);
+        sem_post(&sem_cpu_disponible);
+        if (io_sleep == NULL) {
+            log_error(logger, "No hay IO de tipo SLEEP conectada");
+            break;
+        }
+        enviar_o_encolar_io(io_sleep, proceso);
+        break;
+    }
+    
+    case IO_STDIN:
+    {
+        uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
+        uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+        
+        log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso->pcb.pid); 
+        // STDIN dirección lógica + tamaño.
+        proceso->direccion_logica_io = direccion_logica;
+        proceso->tamanio_io = tamanio;
+        
+        t_io* io = buscar_io_por_tipo("STDIN");
+        
+        bloquear_proceso_por_io(proceso);
+        sem_post(&sem_cpu_disponible);
+        enviar_o_encolar_io(io, proceso);
+
+    break;
+    }
+    case IO_STDOUT:
+    {
+        uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
+        uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+        
+        log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pcb.pid);
+        // STDOUT necesita dirección lógica + tamaño.
+        proceso->direccion_logica_io = direccion_logica;
+        proceso->tamanio_io = tamanio;
+        
+        t_io* io = buscar_io_por_tipo("STDOUT");
+        
+        bloquear_proceso_por_io(proceso);
+        sem_post(&sem_cpu_disponible);
+        enviar_o_encolar_io(io, proceso);
+        break;
+    }
 
     case FIN_PROCESO:
     {
@@ -167,7 +233,9 @@ void paquete_io(t_paquete* paquete, int socket, t_log* logger){
 
     switch (paquete->opcode)
     {
+    
     case IO_FIN:
+        finalizar_io(io, paquete);
         log_info(logger, "IO finalizó operación");
         break;
 
