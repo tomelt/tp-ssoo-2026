@@ -129,10 +129,6 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
     proceso->pcb.pid = pid_counter++;
     pthread_mutex_unlock(&mutex_pid);
 
-    pthread_mutex_lock(&mutex_pid);
-    proceso->pcb.pid = pid_counter++;
-    pthread_mutex_unlock(&mutex_pid);
-
     proceso->pcb.pc = 0;
     proceso->pcb.estado = NEW;
     proceso->prioridad = prioridad;
@@ -244,7 +240,7 @@ void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch)
     }
     pthread_mutex_lock(&cpu->mutex);
     cpu->fd_dispatch = socket_dispatch;
-    if (cpu->fd_dispatch == -1 && cpu->fd_interrupt != -1 && cpu->proceso_actual == NULL) {
+    if (cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1 && cpu->proceso_actual == NULL) {
         sem_post(&sem_cpu_disponible);
         log_info(loggerScheduler, "## CPU %d Conectada", id_cpu);
     }
@@ -261,7 +257,7 @@ void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt) {
     pthread_mutex_lock(&cpu->mutex);
     cpu->fd_interrupt = socket_interrupt;
 
-    if (cpu->fd_interrupt == -1 && cpu->fd_dispatch != -1 && cpu->proceso_actual == NULL) {
+    if (cpu->fd_interrupt != -1 && cpu->fd_dispatch != -1 && cpu->proceso_actual == NULL) {
 
         sem_post(&sem_cpu_disponible);
         log_info(loggerScheduler, "## CPU %u Conectada", id_cpu);
