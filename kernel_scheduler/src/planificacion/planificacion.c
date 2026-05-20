@@ -2,7 +2,7 @@
 
 #include <string.h> // para strdup
 
-#include <cargarConfig/cargarConfig.h>
+#include "../cargarConfig/cargarConfig.h"
 #include <planif_corto_plazo/planif_corto_plazo.h>
 
 
