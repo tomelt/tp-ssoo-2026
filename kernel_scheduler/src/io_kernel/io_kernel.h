@@ -5,7 +5,7 @@
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../planif_corto_plazo/planif_corto_plazo.h"
 
-//fd = socket
+
 t_io* buscar_io_por_tipo(char* tipo_io);
 void bloquear_proceso_por_io(t_proceso* proceso, t_cpu* cpu, char* tipo_io);
 void finalizar_io(char* tipo_io);

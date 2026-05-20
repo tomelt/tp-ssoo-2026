@@ -24,7 +24,7 @@ void enviar_interrupcion_fin_quantum(t_cpu* cpu) {
     int fd_interrupt = cpu->fd_interrupt;           
     pthread_mutex_unlock(&cpu->mutex);
 
-    if (!cpu_ocupada) {
+    if (!cpu_ocupada || fd_interrupt == -1) {
         return;
     }
 

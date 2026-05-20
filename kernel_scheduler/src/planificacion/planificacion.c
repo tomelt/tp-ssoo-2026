@@ -5,6 +5,11 @@
 #include <cargarConfig/cargarConfig.h>
 #include <planif_corto_plazo/planif_corto_plazo.h>
 
+
+t_io* io_sleep;
+t_io* io_stdin;
+t_io* io_stdout;
+
 /* ===== VARIABLES ===== */   
 static uint32_t pid_counter = 0;
 static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER; 
@@ -40,7 +45,8 @@ void iniciar_estruct_planif()
     monitor_bloq = monitor_list_create();
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
-    monitor_ios = monitor_list_create();
+    //monitor_ios = monitor_list_create();
+
 }
 
 
@@ -119,6 +125,10 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
 
     t_proceso *proceso = malloc(sizeof(t_proceso));
 
+     pthread_mutex_lock(&mutex_pid);
+    proceso->pcb.pid = pid_counter++;
+    pthread_mutex_unlock(&mutex_pid);
+
     pthread_mutex_lock(&mutex_pid);
     proceso->pcb.pid = pid_counter++;
     pthread_mutex_unlock(&mutex_pid);
@@ -126,9 +136,7 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
     proceso->pcb.pc = 0;
     proceso->pcb.estado = NEW;
     proceso->prioridad = prioridad;
-    proceso->path_instrucciones = strdup(path_instrucciones); // !
-    // pthread_mutex_init(&proceso->pcb.mutex_pcb, NULL);  // sirve?
-
+    proceso->path_instrucciones = strdup(path_instrucciones); //
     return proceso;
 }
 
@@ -140,7 +148,11 @@ void cargar_algoritmo_planificacion(){ // LEE EL ALGORITMO Y EL QUANTUM DEL CONF
         algoritmo_actual = FIFO;
     }else if (strcmp(valoresScheduler.planaficationAlgorithm, "RR") == 0){
         algoritmo_actual = RR;
+    }else{
+        log_error(loggerScheduler,"error al cargar el algoritmo de planificacion. Algoritmo no valido");
+        exit(EXIT_FAILURE);
     }
+
 
     quantum_ms = valoresScheduler.rrQuantum;
 
@@ -151,22 +163,20 @@ void cargar_algoritmo_planificacion(){ // LEE EL ALGORITMO Y EL QUANTUM DEL CONF
 }
 
 
+t_cpu* buscar_cpu_por_id(uint32_t id_cpu){
+    t_cpu* encontrada = NULL;
 
-void registrar_cpu(uint32_t id_cpu, int socket_dispatch)
-{
-    t_cpu* cpu = malloc(sizeof(t_cpu));
-
-    cpu->id = id_cpu;
-    cpu->fd_dispatch = socket_dispatch;
-    //Por ahora uso el mismo socket para interrupt y dispatch. no se como hacer para usar dos??? deberia haber dos handshakes (?)
-    cpu->fd_interrupt = socket_dispatch;
-    cpu->proceso_actual = NULL;
-
-    pthread_mutex_init(&cpu->mutex, NULL);
-
-    monitor_list_add(monitor_cpus, cpu);
-
-    sem_post(&sem_cpu_disponible);
+    pthread_mutex_lock(&monitor_cpus->mutex);
+    for (int i = 0; i < list_size(monitor_cpus->list); i++)
+    {
+        t_cpu* cpu = list_get(monitor_cpus->list, i);
+        if (cpu->id == id_cpu){
+            encontrada = cpu;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&monitor_cpus->mutex);
+    return encontrada;
 }
 
 void registrar_io(char* nombre_io, int socket_io)
@@ -223,3 +233,62 @@ t_io* buscar_io_por_socket(int socket_io)
 
     return encontrado;
 }
+
+
+void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch)
+{
+    t_cpu* cpu = buscar_cpu_por_id(id_cpu);
+
+    if(cpu == NULL){
+        cpu = crear_cpu(id_cpu);
+    }
+    pthread_mutex_lock(&cpu->mutex);
+    cpu->fd_dispatch = socket_dispatch;
+    if (cpu->fd_dispatch == -1 && cpu->fd_interrupt != -1 && cpu->proceso_actual == NULL) {
+        sem_post(&sem_cpu_disponible);
+        log_info(loggerScheduler, "## CPU %d Conectada", id_cpu);
+    }
+    pthread_mutex_unlock(&cpu->mutex);
+
+}
+
+void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt) {
+    t_cpu* cpu = buscar_cpu_por_id(id_cpu);
+
+    if (cpu == NULL) {
+        cpu = crear_cpu(id_cpu);
+    }
+    pthread_mutex_lock(&cpu->mutex);
+    cpu->fd_interrupt = socket_interrupt;
+
+    if (cpu->fd_interrupt == -1 && cpu->fd_dispatch != -1 && cpu->proceso_actual == NULL) {
+
+        sem_post(&sem_cpu_disponible);
+        log_info(loggerScheduler, "## CPU %u Conectada", id_cpu);
+    }
+    pthread_mutex_unlock(&cpu->mutex);
+}
+
+
+t_cpu* crear_cpu(uint32_t id_cpu) {
+    t_cpu* cpu = malloc(sizeof(t_cpu));
+
+    cpu->id = id_cpu;
+    cpu->fd_dispatch = -1;
+    cpu->fd_interrupt = -1;
+    cpu->proceso_actual = NULL;
+
+    pthread_mutex_init(&cpu->mutex, NULL);
+
+    monitor_list_add(monitor_cpus, cpu);
+
+    return cpu;
+}
+
+bool cpu_esta_lista_para_ejecutar(t_cpu* cpu) {
+    return cpu->fd_dispatch != -1 &&
+           cpu->fd_interrupt != -1 &&
+           cpu->proceso_actual == NULL;
+}
+
+// solo esta disponible la cpu si esta completa

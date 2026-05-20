@@ -21,11 +21,16 @@ void atenderClienteScheduler(int socket, t_log* logger){
 
     switch (paquete->opcode)
     {
-    case CPU_HANDSHAKE:
-        responderCpu(paquete, socket,logger);
+    case CPU_DISPATCH_HANDSHAKE:
+        responderCpuDispatch(paquete, socket,logger);
         confirmarHandshake(socket);
         eliminar_paquete(paquete); 
         atender_cpu(socket, logger);
+        break;
+    case CPU_INTERRUPT_HANDSHAKE:
+        responderCpuInterrupt(paquete, socket,logger);
+        confirmarHandshake(socket);
+        eliminar_paquete(paquete);
         break;
     case IO_HANDSHAKE:
         responderIo(paquete,socket, logger);
@@ -42,11 +47,19 @@ void atenderClienteScheduler(int socket, t_log* logger){
     }
 }
 
-void responderCpu(t_paquete* paquete,int socket, t_log* logger){
-    uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
-    log_info(logger, "## CPU %u Conectada", idCpu);
-    registrar_cpu(idCpu, socket);
 
+void responderCpuDispatch(t_paquete* paquete,int socket, t_log* logger)
+{
+    uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
+    log_info(logger,"## CPU %u Dispatch conectada",idCpu);
+    registrar_cpu_dispatch(idCpu, socket);
+}
+
+void responderCpuInterrupt(t_paquete* paquete,int socket, t_log* logger)
+{
+    uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
+    log_info(logger, "## CPU %u Interrupt conectada",idCpu);
+    registrar_cpu_interrupt(idCpu, socket);
 }
 
 void responderIo(t_paquete* paquete,int socket, t_log* logger){
@@ -74,6 +87,7 @@ void atender_cpu(int socket, t_log* logger)
         eliminar_paquete(paquete);
     }
 }
+
 
 
 
@@ -109,8 +123,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         log_warning(logger, "CPU no encontrada para socket %d ", socket);
         return;
     }
-    switch (paquete->opcode)
-    {
+    switch (paquete->opcode){
     case CPU_FIN_QUANTUM:
     {
         uint32_t pid = buffer_leer_uint32(paquete->buffer);
@@ -149,8 +162,9 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
 
 
-void paquete_io(t_paquete* paquete, int socket, t_log* logger)
-{
+void paquete_io(t_paquete* paquete, int socket, t_log* logger){
+    t_io* io = buscar_io_por_socket(socket);
+
     switch (paquete->opcode)
     {
     case IO_FIN:

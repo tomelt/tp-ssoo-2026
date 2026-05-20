@@ -23,11 +23,6 @@ int main(int argc, char* argv[]) {
       return EXIT_FAILURE;
     }
 
-	//INICIAR ESTRUCTURAS
-	iniciar_estruct_planif();
-	iniciar_semaforos_planif();
-
-	cargar_algoritmo_planificacion();
 
 	//CONFIG Y LOG
 	schedulerConfig = iniciarConfig(argv[1]);
@@ -38,12 +33,11 @@ int main(int argc, char* argv[]) {
     log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
 
 
+	//INICIAR ESTRUCTURAS
+	iniciar_estruct_planif();
+	iniciar_semaforos_planif();
+	cargar_algoritmo_planificacion();
 
-
-
-	//...
-
-	
 
 	//CONEXION KERNEL MEMORY
 	socket_memoria = iniciar_cliente(valoresScheduler.ipMemoria, 
@@ -53,13 +47,14 @@ int main(int argc, char* argv[]) {
 	log_info (loggerScheduler, "## Conectado a Kernel Memory");
 
 
+	//CREAR Y PONER PROCESO INICIAL EN NEW
+	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
+
 	iniciar_planif_largo_plazo();
 	iniciar_planif_corto_plazo();
-
-	//CREAR Y PONER PROCESO INICIAL EN NEW
+	
 	t_proceso* proceso_inicial = crear_proceso(0, argv[2]); // antes de server?
 	encolar_en_new(proceso_inicial);
-	int socketServidorScherduler = iniciar_server(valoresScheduler.puertoScheduler);
 
 	//TODO se vuelve servidor y conecta con la cpu ES UN QUILOMBO por los procesos
 

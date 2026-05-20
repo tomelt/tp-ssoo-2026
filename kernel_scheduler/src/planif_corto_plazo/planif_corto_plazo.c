@@ -32,7 +32,6 @@ void* hilo_fn_corto_plazo(void* arg){
 
         mover_a_exec(proceso, cpu);
 
-        //...
     }
     return NULL;
     
@@ -60,7 +59,7 @@ void mover_a_exec(t_proceso* proceso, t_cpu* cpu){
         break;
 
     case RR:
-        iniciar_timer_quantum(cpu);
+        iniciar_timer_quantum(cpu); 
         break;
     
     default:
@@ -79,15 +78,17 @@ void iniciar_timer_quantum(t_cpu* cpu) {
 void* hilo_timer_quantum(void* arg) { 
 
     t_cpu* cpu = (t_cpu*) arg;
-    usleep(quantum_ms * 1000); 
 
     pthread_mutex_lock(&cpu->mutex);
-    bool sigue_ocupada = cpu->proceso_actual != NULL;
+    t_proceso* proceso_del_quantum = cpu->proceso_actual;
+    //bool sigue_ocupada = cpu->proceso_actual != NULL;
     pthread_mutex_unlock(&cpu->mutex);
-
-    if (sigue_ocupada) {
+    usleep(quantum_ms * 1000); 
+    pthread_mutex_lock(&cpu->mutex);
+    if (cpu->proceso_actual != NULL && cpu->proceso_actual == proceso_del_quantum) {
         enviar_interrupcion_fin_quantum(cpu);
     }
+    pthread_mutex_unlock(&cpu->mutex);
 
     return NULL;
 }
@@ -133,7 +134,7 @@ t_cpu* obtener_cpu_libre() {
 
             pthread_mutex_lock(&cpu->mutex);
 
-                if (cpu->proceso_actual == NULL) {
+                if (cpu->proceso_actual == NULL && cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1) { 
                     libre = cpu;
                     pthread_mutex_unlock(&cpu->mutex);
                     break;
