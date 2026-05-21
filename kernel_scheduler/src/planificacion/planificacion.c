@@ -242,6 +242,25 @@ t_io* buscar_io_por_tipo(char* tipo)
     return NULL;
 }
 
+void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
+    pthread_mutex_lock(&io->mutex);
+
+    if (!io->ocupada) {
+        io->proceso_actual = proceso;
+        io->ocupada        = true;
+        pthread_mutex_unlock(&io->mutex);
+
+        enviar_sleep_a_io(io, proceso->pcb.pid, proceso->tiempo_sleep);
+
+    } else {
+        queue_push(io->cola_bloqueados, proceso);
+        pthread_mutex_unlock(&io->mutex);
+
+        log_info(loggerScheduler, "## (%d) encolado esperando IO %s",
+                 proceso->pcb.pid, io->tipo);
+    }
+}
+
 
 void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch)
 {

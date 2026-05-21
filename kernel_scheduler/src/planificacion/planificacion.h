@@ -17,7 +17,12 @@
 #include <monitor/monitor.h>
 
 /* ===== LOGGER ===== */
-extern t_log* loggerScheduler;
+extern t_log *loggerScheduler;
+
+// IOs
+extern t_io* io_sleep;
+extern t_io* io_stdin;
+extern t_io* io_stdout;
 
 /* ===== MONITORES ===== */
 extern t_monitor_queue* monitor_new;
@@ -25,6 +30,7 @@ extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
+//extern t_monitor_list* monitor_ios;
 
 
 /* ===== SEMAFOROS ===== */
@@ -78,9 +84,10 @@ typedef struct
 typedef struct
 {
     char* tipo; // SLEEP STDIN STDOUT
-    int fd;     // socket io
-    t_proceso* proceso_actual;
-    t_queue* cola_bloqueados;
+    int fd;
+    bool ocupada;
+    t_proceso* t_proceso_actual;
+    t_queue* cola_bloqueados; 
     pthread_mutex_t mutex;
 
 } t_io;
@@ -109,10 +116,14 @@ void        mutex_unlock(char* nombre, t_cpu* cpu);
 void iniciar_estruct_planif();
 void iniciar_semaforos_planif();
 void inicializar_ios();
+// void iniciar_hilos_planif();
+// void iniciar_mutex_planif();
 
 /* ===== LIBERACION ===== */
 void liberar_memoria_planif();
 void liberar_semaforos_planif();
+// void liberar_hilos_planif();
+// void liberar_mutex_planif();
 
 /* ===== ESTADO/PROCESOS ===== */
 void cambiar_estado(t_proceso *proceso, t_estado_proceso nuevo_estado);
