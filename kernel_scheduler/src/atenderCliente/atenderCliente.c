@@ -138,7 +138,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         desalojar_por_fin_de_quantum(cpu);
         break;
     }
-    case IO_SLEEP:
+    case SLEEP_OP:
     {
         uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
         pthread_mutex_lock(&cpu->mutex);
@@ -160,7 +160,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         break;
     }
     
-    case IO_STDIN:
+    case STDIN_OP:
     {
         uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
         uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
@@ -182,7 +182,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
     break;
     }
-    case IO_STDOUT:
+    case STDOUT_OP:
     {
         uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
         uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
@@ -267,7 +267,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
 
 
-void paquete_io(t_paquete* paquete, int socket, t_log* logger){ //VER
+void paquete_io(t_paquete* paquete, int socket, t_log* logger){ 
     t_io* io = buscar_io_por_socket(socket);
 
     switch (paquete->opcode)

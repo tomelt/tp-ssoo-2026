@@ -47,6 +47,8 @@ typedef enum {
 
     SLEEP_OP,
     SLEEP_IO,
+    STDIN_OP,
+    STDOUT_OP,
 
     /*IO cuando termina el sleep manda un paquete con opcode IO_FIN al Kernel 
     y el Kernel cuando le manda el pedido usa SLEEP_IO con PID y tiempo.
