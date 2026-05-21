@@ -9,9 +9,9 @@ void bloquear_proceso_por_io(t_proceso* proceso)
 
 void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
     pthread_mutex_lock(&io->mutex);
-    if (io->proceso_actual == NULL) {
+    if (io->t_proceso_actual == NULL) {
 
-        io->proceso_actual = proceso;
+        io->t_proceso_actual = proceso;
         pthread_mutex_unlock(&io->mutex);
 
         if (strcmp(io->tipo, "SLEEP") == 0) {
@@ -86,7 +86,7 @@ void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido){
 void finalizar_io(t_io* io, t_paquete* paquete){
     
     pthread_mutex_lock(&io->mutex);
-    t_proceso* proceso = io->proceso_actual;
+    t_proceso* proceso = io->t_proceso_actual;
     pthread_mutex_unlock(&io->mutex);
 
 
@@ -106,7 +106,7 @@ void finalizar_io(t_io* io, t_paquete* paquete){
     log_info(loggerScheduler, "## (%d) finalizó IO y pasa a READY", proceso->pcb.pid);
     pthread_mutex_lock(&io->mutex);
 
-    io->proceso_actual = NULL;
+    io->t_proceso_actual = NULL;
 
     if (!queue_is_empty(io->cola_bloqueados)) {
 

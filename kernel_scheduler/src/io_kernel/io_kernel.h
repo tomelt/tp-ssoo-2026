@@ -4,6 +4,7 @@
 #include "../planificacion/planificacion.h"
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../planif_corto_plazo/planif_corto_plazo.h"
+#include "../memory_kernel/memory_kernel.h"
 typedef struct {
     t_proceso* proceso;   
     char* tipo_io;     

@@ -1,6 +1,7 @@
 #ifndef PLANIF_LARGO_PLAZO_H_
 #define PLANIF_LARGO_PLAZO_H_
 #include "../planificacion/planificacion.h"
+#include "../memory_kernel/memory_kernel.h"
 
 /*Se encargará de ingresar Procesos de NEW a READY. Dado que los Procesos
  inician sin memoria asignada, este pasaje se podrá realizar sin ninguna limitación. 

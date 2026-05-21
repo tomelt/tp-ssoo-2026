@@ -306,7 +306,7 @@ t_io* crear_io(char* nombre_io, int socket_io)
 
     io->tipo = strdup(nombre_io);
     io->fd = socket_io;
-    io->proceso_actual = NULL;
+    io->t_proceso_actual = NULL;
     io->cola_bloqueados = queue_create();
     pthread_mutex_init(&io->mutex, NULL);
 

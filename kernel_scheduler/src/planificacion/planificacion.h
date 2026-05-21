@@ -19,29 +19,6 @@
 /* ===== LOGGER ===== */
 extern t_log *loggerScheduler;
 
-// IOs
-extern t_io* io_sleep;
-extern t_io* io_stdin;
-extern t_io* io_stdout;
-
-/* ===== MONITORES ===== */
-extern t_monitor_queue* monitor_new;
-extern t_monitor_list*  monitor_ready;
-extern t_monitor_list*  monitor_bloq;
-extern t_monitor_list*  monitor_exit;
-extern t_monitor_list*  monitor_cpus;
-//extern t_monitor_list* monitor_ios;
-
-
-/* ===== SEMAFOROS ===== */
-extern sem_t sem_procesos_en_new;
-extern sem_t sem_procesos_en_ready;
-extern sem_t sem_cpu_disponible;
-
-/* ===== HILOS PLANIFICADORES ===== */
-extern pthread_t hilo_planif_corto_plazo;
-extern pthread_t hilo_planif_largo_plazo;
-
 /* ===== ESTADOS ===== */
 typedef enum
 {
@@ -71,16 +48,6 @@ typedef struct
     uint32_t direccion_logica_io;   // para STDIN y STDOUT.
     uint32_t tamanio_io;            // para STDIN y STDOUT.
 } t_proceso;
-
-/* ===== CPU & IO ===== */
-typedef struct
-{
-    int fd_dispatch;  // socket por donde le mandamos procesos a ejecutar
-    int fd_interrupt; // socket por donde le mandamos interrupciones
-    uint32_t id;
-    t_proceso *proceso_actual; // NULL si la CPU está libre
-    pthread_mutex_t mutex;
-} t_cpu;
 typedef struct
 {
     char* tipo; // SLEEP STDIN STDOUT
@@ -91,6 +58,40 @@ typedef struct
     pthread_mutex_t mutex;
 
 } t_io;
+
+// IOs
+extern t_io* io_sleep;
+extern t_io* io_stdin;
+extern t_io* io_stdout;
+
+/* ===== MONITORES ===== */
+extern t_monitor_queue* monitor_new;
+extern t_monitor_list*  monitor_ready;
+extern t_monitor_list*  monitor_bloq;
+extern t_monitor_list*  monitor_exit;
+extern t_monitor_list*  monitor_cpus;
+//extern t_monitor_list* monitor_ios;
+
+
+/* ===== SEMAFOROS ===== */
+extern sem_t sem_procesos_en_new;
+extern sem_t sem_procesos_en_ready;
+extern sem_t sem_cpu_disponible;
+
+/* ===== HILOS PLANIFICADORES ===== */
+extern pthread_t hilo_planif_corto_plazo;
+extern pthread_t hilo_planif_largo_plazo;
+
+
+/* ===== CPU & IO ===== */
+typedef struct
+{
+    int fd_dispatch;  // socket por donde le mandamos procesos a ejecutar
+    int fd_interrupt; // socket por donde le mandamos interrupciones
+    uint32_t id;
+    t_proceso *proceso_actual; // NULL si la CPU está libre
+    pthread_mutex_t mutex;
+} t_cpu;
 
 /* ===== IO GLOBALES ===== */
 extern t_io* io_sleep;

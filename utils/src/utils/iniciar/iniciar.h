@@ -4,6 +4,7 @@
 #include <commons/log.h>
 #include <commons/config.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 t_log* iniciarLog(char* , char* , t_log_level );
 t_config* iniciarConfig(char* path);
