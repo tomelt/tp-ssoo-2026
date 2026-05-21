@@ -17,23 +17,7 @@
 #include <monitor/monitor.h>
 
 /* ===== LOGGER ===== */
-<<<<<<< HEAD
-extern t_log *loggerScheduler;
-
-/* ===== MONITORES ===== */
-extern t_monitor_queue *monitor_new;
-extern t_monitor_list *monitor_ready;
-extern t_monitor_list *monitor_bloq;
-extern t_monitor_list *monitor_exit;
-extern t_monitor_list *monitor_cpus;
-//extern t_monitor_list *monitor_ios;
-=======
 extern t_log* loggerScheduler;
-
-// IOs
-extern t_io* io_sleep;
-extern t_io* io_stdin;
-extern t_io* io_stdout;
 
 /* ===== MONITORES ===== */
 extern t_monitor_queue* monitor_new;
@@ -41,10 +25,7 @@ extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
-//extern t_monitor_list* monitor_ios;
 
-
->>>>>>> origin/KernelScheduler-MutexyBlock
 
 /* ===== SEMAFOROS ===== */
 extern sem_t sem_procesos_en_new;
@@ -97,16 +78,9 @@ typedef struct
 typedef struct
 {
     char* tipo; // SLEEP STDIN STDOUT
-<<<<<<< HEAD
     int fd;     // socket io
     t_proceso* proceso_actual;
     t_queue* cola_bloqueados;
-=======
-    int fd;
-    bool ocupada;
-    t_proceso* t_proceso_actual;
-    t_queue* cola_bloqueados; 
->>>>>>> origin/KernelScheduler-MutexyBlock
     pthread_mutex_t mutex;
 
 } t_io;
@@ -135,16 +109,10 @@ void        mutex_unlock(char* nombre, t_cpu* cpu);
 void iniciar_estruct_planif();
 void iniciar_semaforos_planif();
 void inicializar_ios();
-// void iniciar_hilos_planif();
-// void iniciar_mutex_planif();
 
 /* ===== LIBERACION ===== */
 void liberar_memoria_planif();
 void liberar_semaforos_planif();
-// void liberar_hilos_planif();
-// void liberar_mutex_planif();
-
-
 
 /* ===== ESTADO/PROCESOS ===== */
 void cambiar_estado(t_proceso *proceso, t_estado_proceso nuevo_estado);
@@ -153,7 +121,6 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones);
 void cargar_algoritmo_planificacion();
 
 
-<<<<<<< HEAD
 /* ===== CPU ===== */
 void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch);
 void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt);
@@ -168,10 +135,5 @@ t_io *buscar_io_por_socket(int socket_io);
 t_io* buscar_io_por_tipo(char* tipo);
 t_io* crear_io(char* nombre_io, int socket_io);
 void destruir_io(t_io* io);
-=======
-t_cpu* buscar_cpu_por_socket_dispatch(int socket_dispatch);
-t_io* buscar_io_por_socket(int socket_io);
-void enviar_o_encolar_io(t_io* io, t_proceso* proceso);
->>>>>>> origin/KernelScheduler-MutexyBlock
 
 #endif

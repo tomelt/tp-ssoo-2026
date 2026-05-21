@@ -14,12 +14,7 @@ static uint32_t pid_counter = 0;
 static pthread_mutex_t mutex_pid = PTHREAD_MUTEX_INITIALIZER; 
 
 /* ===== MONITORES ===== */
-//t_monitor_list *monitor_ios;
-<<<<<<< HEAD
-
-=======
 t_monitor_list* monitor_mutexes; //para manejo de block y mutex
->>>>>>> origin/KernelScheduler-MutexyBlock
 
 /* ===== SEMAFOROS ===== */
 sem_t sem_procesos_en_new;
@@ -48,15 +43,11 @@ void iniciar_estruct_planif()
     monitor_bloq = monitor_list_create();
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
-    //monitor_ios = monitor_list_create();
-<<<<<<< HEAD
+    monitor_mutexes = monitor_list_create();
 
     io_sleep = NULL;
     io_stdin = NULL;
     io_stdout = NULL;
-=======
-    monitor_mutexes = monitor_list_create();
->>>>>>> origin/KernelScheduler-MutexyBlock
 
 }
 
@@ -78,15 +69,9 @@ void liberar_memoria_planif()
     monitor_list_destroy(monitor_exit);
     
     monitor_list_destroy(monitor_cpus);
-    //monitor_list_destroy(monitor_ios);
-<<<<<<< HEAD
-=======
     monitor_list_destroy(monitor_mutexes);
->>>>>>> origin/KernelScheduler-MutexyBlock
 
     liberar_semaforos_planif();
-    // liberar_mutex_planif();
-    // liberar_hilos_planif();
 }
 
 
@@ -168,7 +153,6 @@ void cargar_algoritmo_planificacion(){ // LEE EL ALGORITMO Y EL QUANTUM DEL CONF
         exit(EXIT_FAILURE);
     }
 
-
     quantum_ms = valoresScheduler.rrQuantum;
 
     log_info(loggerScheduler, 
@@ -194,15 +178,10 @@ t_cpu* buscar_cpu_por_id(uint32_t id_cpu){
     return encontrada;
 }
 
-t_io* io_sleep  = NULL;
-t_io* io_stdin  = NULL;
-t_io* io_stdout = NULL;
-
 void registrar_io(char* nombre_io, int socket_io)
 {
     t_io* io = crear_io(nombre_io, socket_io);
 
-<<<<<<< HEAD
     if (strcmp(nombre_io, "SLEEP") == 0) {
         io_sleep = io;
     }
@@ -216,32 +195,6 @@ void registrar_io(char* nombre_io, int socket_io)
         log_error(loggerScheduler, "Tipo de IO invalido");
     }
 
-=======
-    io->tipo = strdup(nombre_io);
-    io->fd = socket_io;
-    io->ocupada = false;
-    io->t_proceso_actual = NULL;
-    io->cola_bloqueados = queue_create();
-
-    pthread_mutex_init(&io->mutex, NULL);
-
-    //no haria falta un monito de IOs
-    //monitor_list_add(monitor_ios, io);
-
-    if(strcmp(nombre_io, "SLEEP")  == 0){
-        io_sleep  = io;
-    } 
-    else if (strcmp(nombre_io, "STDIN")  == 0){
-         io_stdin  = io;
-    }
-    else if (strcmp(nombre_io, "STDOUT") == 0){
-         io_stdout = io;
-    }
-    else{
-    log_warning(loggerScheduler, "Tipo de IO desconocido: %s", nombre_io);
-    }
-
->>>>>>> origin/KernelScheduler-MutexyBlock
     log_info(loggerScheduler, "## IO %s registrada", nombre_io);
 }
 
@@ -266,42 +219,13 @@ t_cpu* buscar_cpu_por_socket_dispatch(int socket_dispatch)
     return encontrada;
 }
 
-t_io* buscar_io_por_socket(int socket_io)
-{
-<<<<<<< HEAD
-    if (io_sleep != NULL && io_sleep->fd == socket_io){
-        return io_sleep;
-        }
-    if (io_stdin != NULL && io_stdin->fd == socket_io){
-        return io_stdin;
-        }
-    if (io_stdout != NULL && io_stdout->fd == socket_io){
-        return io_stdout;
-=======
-    // como hay una instancia de cada uno podria quedar
-    if (io_sleep  != NULL && io_sleep->fd  == socket_io) return io_sleep;
-    if (io_stdin  != NULL && io_stdin->fd  == socket_io) return io_stdin;
-    if (io_stdout != NULL && io_stdout->fd == socket_io) return io_stdout;
+t_io* buscar_io_por_socket(int socket_io){
+    if (io_sleep != NULL && io_sleep->fd == socket_io)return io_sleep;
+    if (io_stdin != NULL && io_stdin->fd == socket_io)return io_stdin;
+    if (io_stdout != NULL && io_stdout->fd == socket_io)return io_stdout;
     return NULL;
+    }
 
-    /*
-    t_io* encontrado = NULL;
-
-    pthread_mutex_lock(&monitor_ios->mutex);
-    for (int i = 0; i < list_size(monitor_ios->list); i++)
-    {
-        t_io* io = list_get(monitor_ios->list, i);
-
-        if (io->fd == socket_io)
-        {
-            encontrado = io;
-            break;
->>>>>>> origin/KernelScheduler-MutexyBlock
-        }
-
-<<<<<<< HEAD
-    return NULL;
-}
 
 t_io* buscar_io_por_tipo(char* tipo)
 {
@@ -401,29 +325,7 @@ void destruir_io(t_io* io)
 }
 
 // solo esta disponible la cpu si esta completa
-=======
-    return encontrado;
-    */
-}
 
-void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
-    pthread_mutex_lock(&io->mutex);
-
-    if (!io->ocupada) {
-        io->proceso_actual = proceso;
-        io->ocupada        = true;
-        pthread_mutex_unlock(&io->mutex);
-
-        enviar_sleep_a_io(io, proceso->pcb.pid, proceso->tiempo_sleep);
-
-    } else {
-        queue_push(io->cola_bloqueados, proceso);
-        pthread_mutex_unlock(&io->mutex);
-
-        log_info(loggerScheduler, "## (%d) encolado esperando IO %s",
-                 proceso->pcb.pid, io->tipo);
-    }
-}
 
 t_mutex_so* buscar_mutex_por_nombre(char* nombre) {
 
@@ -546,4 +448,3 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
     }
 
 }
->>>>>>> origin/KernelScheduler-MutexyBlock
