@@ -3,9 +3,9 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <commons/log.h>
-#include <commons/config.h>
-#include <utils/config_utils/config_utils.h>
+#include<commons/log.h>
+#include<commons/config.h>
+
 
 typedef struct 
 {
@@ -17,6 +17,14 @@ typedef struct
 
 } configValor;
 
-void copiarConfig(t_config*, configValor*);
+extern t_config* stickConfig;
+extern configValor valoresStick;
+
+t_log_level logLevel();
+int memoryDelay();
+char* ipMemoria();
+char* puertoMemoria();
+char* puertoStick();
+void copiarConfig();
 
 #endif

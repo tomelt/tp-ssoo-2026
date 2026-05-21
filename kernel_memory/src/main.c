@@ -2,27 +2,50 @@
 #include <utils/iniciar/iniciar.h>
 #include <cargarConfig/cargarConfig.h>
 #include <utils/sockets/sockets.h>
+#include <utils/paquetes/paquetes.h>
+#include <atenderCliente/atenderCliente.h>
+#include <utils/hilos/hilos.h>
+#include <pthread.h>
+#include <instrucciones/instrucciones.h>
+#include <contexto/contexto.h>
 
+t_config* memoriaConfig;
+configValor valoresMemory;
 
 int main(int argc, char* argv[]) {
-    t_config* memoriaConfig = NULL;
-    configValor* valoresMemory = malloc(sizeof(configValor));
+    if (argc < 2)
+    {
+      printf("Faltan parametros\n");
+      return EXIT_FAILURE;
+    }
+    memoriaConfig = iniciarConfig(argv[1]);
+    copiarConfig();
 
-    saludar("kernel_memory");
-    memoriaConfig = iniciarConfig("memory.config");
-    copiarConfig(memoriaConfig, valoresMemory);
-
-    t_log* loggerMemory = iniciarLog("kernelMemory.log", "LogKernelMemory", valoresMemory->log_level);
+    t_log* loggerMemory = iniciarLog("kernelMemory.log", "LogKernelMemory", valoresMemory.log_level);
     log_info(loggerMemory, "## Kernel Memory iniciado correctamente \n");
 
-    int socketServidorMemoria = iniciar_server(valoresMemory->puertoMemoria);
+    iniciar_contextos();
+    iniciar_instrucciones();
+
+    int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 
     while(1){
         int socket_cliente = esperar_cliente(loggerMemory, "Kernel Memory", socketServidorMemoria);
 
-        handshake_server(socket_cliente, loggerMemory);
+        
+        argsCliente* args = paqueteHilo(loggerMemory, socket_cliente);
+        pthread_t hiloCliente;
+        pthread_create(&hiloCliente, NULL, atenderClienteMemoria, (void*)args);
+        pthread_detach(hiloCliente);
     }
 
+    /*
+    
+    En algun lado vamos a tener que liberar estos recursos
+    
+    log_destroy(loggerMemory);
+    config_destroy(memoriaConfig);
+    free(valoresMemory);*/
 
     return 0;
 }

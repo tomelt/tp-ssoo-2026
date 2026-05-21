@@ -3,21 +3,30 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <commons/log.h>
-#include <commons/config.h>
-#include <utils/config_utils/config_utils.h>
+#include<commons/log.h>
+#include<commons/config.h>
+
 
 typedef struct 
 {
     t_log_level log_level;
     char* swapFilePath;
-    char* swapFileSize;
+    int32_t swapFileSize;
     char* ipMemoria;
-    char* blockSize;
+    int32_t blockSize;
     char* puertoMemoria;
 
 } configValor;
 
-void copiarConfig(t_config*, configValor*);
+extern t_config* swapConfig;
+extern configValor valoresSwap;
+
+t_log_level logLevel();
+char* swapFilePath();
+int32_t swapFileSize();
+int32_t blockSize();
+char* ipMemoria();
+char* puertoMemoria();
+void copiarConfig();
 
 #endif

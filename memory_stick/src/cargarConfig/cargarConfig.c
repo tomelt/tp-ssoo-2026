@@ -1,9 +1,29 @@
 #include "cargarConfig.h"
 
-void copiarConfig(t_config* stick_config, configValor* valores_stick){
-    valores_stick->memoryDelay = config_get_int_value(stick_config, "MEMORY_DELAY");
-    valores_stick->ipMemoria = config_get_string_value(stick_config, "IP_MEMORIA");
-    valores_stick->log_level = log_level_de_config(stick_config);
-    valores_stick->puertoMemoria = config_get_string_value(stick_config, "PUERTO_MEMORIA");
-    valores_stick->puertoStick = config_get_string_value(stick_config, "PUERTO_STICK");
+t_log_level logLevel(){
+    return log_level_from_string(config_get_string_value(stickConfig, "LOG_LEVEL")); 
+}
+
+int memoryDelay(){
+    return config_get_int_value(stickConfig, "MEMORY_DELAY");
+}
+
+char* ipMemoria(){
+    return config_get_string_value(stickConfig, "IP_MEMORIA");
+}
+
+char* puertoMemoria(){
+    return config_get_string_value(stickConfig, "PUERTO_MEMORIA");
+}
+
+char* puertoStick(){
+    return config_get_string_value(stickConfig, "PUERTO_STICK");
+}
+
+void copiarConfig(){
+    valoresStick.log_level = logLevel();
+    valoresStick.memoryDelay = memoryDelay();
+    valoresStick.ipMemoria = ipMemoria();
+    valoresStick.puertoMemoria = puertoMemoria();
+    valoresStick.puertoStick = puertoStick();
 }

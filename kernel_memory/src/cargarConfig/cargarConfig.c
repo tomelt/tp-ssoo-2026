@@ -1,12 +1,39 @@
 #include "cargarConfig.h"
 
-void copiarConfig(t_config* memoria_config, configValor* valores_memory) {
-    valores_memory->log_level = log_level_de_config(memoria_config);
-    valores_memory->segmentMaxSize = config_get_string_value(memoria_config, "SEGMENT_MAX_SIZE");
-    valores_memory->allocationStrategy = config_get_string_value(memoria_config, "ALLOCATION_STRATEGY");
-    valores_memory->instructionDelay = config_get_string_value(memoria_config, "INSTRUCTION_DELAY");
-    valores_memory->compactionDelay = config_get_string_value(memoria_config, "COMPACTION_DELAY");
-    valores_memory->scriptsBasePath = config_get_string_value(memoria_config, "SCRIPTS_BASEPATH");
-    valores_memory->puertoMemoria = config_get_string_value(memoria_config, "PUERTO_MEMORY");
-    
+t_log_level logLevel(){
+    return log_level_from_string(config_get_string_value(memoriaConfig, "LOG_LEVEL")); 
+}
+
+int segmentMaxSize(){
+    return config_get_int_value(memoriaConfig, "SEGMENT_MAX_SIZE");
+}
+
+char* allocationStrategy(){
+    return config_get_string_value(memoriaConfig, "ALLOCATION_STRATEGY");
+}
+
+int instructionDelay(){
+    return config_get_int_value(memoriaConfig, "INSTRUCTION_DELAY");
+}
+
+int compactionDelay(){
+    return config_get_int_value(memoriaConfig, "COMPACTION_DELAY");
+}
+
+char* sctriptsBasePath(){
+    return config_get_string_value(memoriaConfig, "SCRIPTS_BASEPATH");
+}
+
+char* puertoMemoria(){
+    return config_get_string_value(memoriaConfig, "PUERTO_MEMORY");
+}
+
+void copiarConfig(){
+    valoresMemory.log_level = logLevel();
+    valoresMemory.segmentMaxSize = segmentMaxSize();
+    valoresMemory.allocationStrategy = allocationStrategy();
+    valoresMemory.instructionDelay = instructionDelay();
+    valoresMemory.compactionDelay = compactionDelay();
+    valoresMemory.sctriptsBasePath = sctriptsBasePath();
+    valoresMemory.puertoMemoria = puertoMemoria();
 }

@@ -3,24 +3,36 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <commons/log.h>
-#include <commons/config.h>
-#include <utils/config_utils/config_utils.h>
+#include<commons/log.h>
+#include<commons/config.h>
 
 typedef struct 
 {
     t_log_level log_level;
-    char* planificationAlgorithm;
-    char* queuesAlgorithms;
-    char* rrQuantum;
+    char* planaficationAlgorithm;
+    char** queuesAlgorithms; //es un array
+    int rrQuantum;
     char* queuePreemption;
-    char* suspensionTimeout;
+    int suspensionTimeout;
     char* puertoScheduler;
     char* ipMemoria;
     char* puertoMemoria;
 
 } configValor;
 
-void copiarConfig(t_config*, configValor*);
+extern t_config* schedulerConfig;
+extern configValor valoresScheduler;
+
+
+char* algoritmoPlanificacion();
+char** algoritmosDeColas();
+int rrQuantum();
+char* queuePreemption();
+int suspensionTimeout();
+char* puertoScheduler();
+char* ipMemoria();
+char* puertoMemoria();
+t_log_level logLevel();
+void copiarConfig();
 
 #endif

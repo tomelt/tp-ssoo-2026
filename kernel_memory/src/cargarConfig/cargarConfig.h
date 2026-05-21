@@ -5,20 +5,29 @@
 #include <stdio.h>
 #include <commons/log.h>
 #include <commons/config.h>
-#include <utils/config_utils/config_utils.h>
 
 typedef struct 
 {
     t_log_level log_level;
-    char* segmentMaxSize;
+    int segmentMaxSize;             
     char* allocationStrategy;
-    char* instructionDelay;
-    char* compactionDelay;
-    char* scriptsBasePath;
+    int instructionDelay;
+    int compactionDelay;
+    char* sctriptsBasePath;
     char* puertoMemoria;
-
 } configValor;
 
-void copiarConfig(t_config*, configValor*);
+extern t_config* memoriaConfig;
+extern configValor valoresMemory;
+
+
+int segmentMaxSize();
+char* allocationStrategy();
+int instructionDelay();
+int compactionDelay();
+char* sctriptsBasePath();
+char* puertoMemoria();
+t_log_level logLevel();
+void copiarConfig();
 
 #endif
