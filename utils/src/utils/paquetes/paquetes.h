@@ -65,7 +65,9 @@ typedef enum {
     MUTEX_LOCK_OP,
     MUTEX_UNLOCK_OP,
     MUTEX_OK,
-    MUTEX_BLOQUEADO
+    MUTEX_BLOQUEADO,
+
+    OK
     
 } t_opcode;
 

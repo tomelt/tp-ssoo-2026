@@ -1,6 +1,6 @@
 #include "planif_largo_plazo.h"
-
-
+#include "../planif_largo_plazo/planif_largo_plazo.h"
+#include "../memory_kernel/memory_kernel.h"
 
 void iniciar_planif_largo_plazo(){
 

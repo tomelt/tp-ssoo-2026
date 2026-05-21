@@ -16,13 +16,9 @@
 
 #include <monitor/monitor.h>
 
+
 /* ===== LOGGER ===== */
 extern t_log *loggerScheduler;
-
-// IOs
-extern t_io* io_sleep;
-extern t_io* io_stdin;
-extern t_io* io_stdout;
 
 /* ===== MONITORES ===== */
 extern t_monitor_queue* monitor_new;
@@ -86,7 +82,7 @@ typedef struct
     char* tipo; // SLEEP STDIN STDOUT
     int fd;
     bool ocupada;
-    t_proceso* t_proceso_actual;
+    t_proceso* proceso_actual;
     t_queue* cola_bloqueados; 
     pthread_mutex_t mutex;
 

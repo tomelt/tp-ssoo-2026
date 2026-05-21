@@ -21,7 +21,7 @@ void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
 
 } 
 
-char* pedir_lectura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio)
+char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio)
 {
     pthread_mutex_lock(&mutex_memoria);
     t_paquete* paquete = crear_paquete(LEER_MEMORIA);
@@ -40,13 +40,6 @@ char* pedir_lectura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t ta
         return NULL;
     }
 
-    if (respuesta->opcode != LEER_MEMORIA) {
-        eliminar_paquete(respuesta);
-        pthread_mutex_unlock(&mutex_memoria);
-        log_error(loggerScheduler, "Respuesta inválida de Kernel memory para LEER_MEMORIA");
-        return NULL;
-    }
-
     char* contenido = malloc(tamanio);
 
     // memory debe devolver tamanio bytes
@@ -58,7 +51,7 @@ char* pedir_lectura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t ta
     return contenido;
 }
 
-bool pedir_escritura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, void* datos)
+bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, void* datos)
 {
     pthread_mutex_lock(&mutex_memoria);
     t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
@@ -69,8 +62,9 @@ bool pedir_escritura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t t
     buffer_agregar_uint32(paquete->buffer, tamanio);
     agregar_a_buffer(paquete->buffer, datos, tamanio);
     enviar_paquete(paquete, socket_memoria);
-
-    // Memory debe  confirmar
+    pthread_mutex_unlock(&mutex_memoria);
+    
+    // memory debe  confirmar el pedido
     t_paquete* respuesta = recibir_paquete(socket_memoria);
 
     if (respuesta == NULL) {
@@ -79,7 +73,7 @@ bool pedir_escritura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t t
         return false;
     }
 
-    bool ok = respuesta->opcode == ESCRIBIR_MEMORIA;
+    bool ok = respuesta->opcode == OK;
 
     if (!ok) {
         log_error(loggerScheduler, "Respuesta inválida de Kernel Memory para ESCRIBIR_MEMORIA");
@@ -89,4 +83,5 @@ bool pedir_escritura_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t t
     pthread_mutex_unlock(&mutex_memoria);
 
     return ok;
+
 }

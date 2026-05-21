@@ -3,6 +3,7 @@
 #include "../planificacion/planificacion.h"
 #include <cpu_kernel/cpu_kernel.h>
 
+
 //Se encargará de gestionar las transiciones entre los estados READY y EXEC. 
 
 

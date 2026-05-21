@@ -9,8 +9,7 @@ void bloquear_proceso_por_io(t_proceso* proceso)
 
 void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
     pthread_mutex_lock(&io->mutex);
-    if (io->proceso_actual == NULL) {
-
+    if (io->proceso_actual != NULL) {
         io->proceso_actual = proceso;
         pthread_mutex_unlock(&io->mutex);
 
@@ -22,12 +21,8 @@ void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
         }
         else if (strcmp(io->tipo, "STDOUT") == 0) {
             char* contenido = pedir_lectura_memory(proceso->pcb.pid, proceso->direccion_logica_io,proceso->tamanio_io);
-            if (contenido == NULL) {
-                contenido = strdup(""); //provisorio, devuelve memory ahora contenido?
-            }
             enviar_stdout_a_io(io, proceso->pcb.pid, contenido); 
             free(contenido);
-
         }
     }
     queue_push(io->cola_bloqueados, proceso);
@@ -74,9 +69,7 @@ void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido){
                  + longitud);         // contenido
 
     buffer_agregar_uint32(paquete->buffer, pid);
-    buffer_agregar_string(paquete->buffer,
-                          longitud,
-                          contenido);
+    buffer_agregar_string(paquete->buffer, longitud, contenido);
 
     enviar_paquete(paquete, io->fd);
 }
