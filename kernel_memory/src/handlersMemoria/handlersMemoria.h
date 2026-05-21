@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <utils/paquetes/paquetes.h>
 
-void handle_crear_proceso(t_buffer*);
+void handle_crear_proceso(t_buffer*, int);
 void handle_pedir_instruccion(int, t_buffer*);
 void handle_pedir_contexto(int, t_buffer*);
 void handle_actualizar_contexto(t_buffer*);

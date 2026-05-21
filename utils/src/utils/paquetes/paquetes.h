@@ -37,7 +37,8 @@ typedef enum {
   ESCRIBIR_MEMORIA,
   ESCRITURA_OK,
 
-  CREAR_PROCESO
+  CREAR_PROCESO,
+  PROCESO_CREADO_OK
     
 } t_opcode;
 

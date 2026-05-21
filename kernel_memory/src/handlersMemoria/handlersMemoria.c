@@ -2,7 +2,7 @@
 
 #define MEMORIA_LIBRE_FAKE 4096
 
-void handle_crear_proceso(t_buffer* buffer) {
+void handle_crear_proceso(t_buffer* buffer, int socket_cliente) {
 
     uint32_t pid = buffer_leer_uint32(buffer);
     
@@ -13,6 +13,10 @@ void handle_crear_proceso(t_buffer* buffer) {
     crear_proceso(pid, path);
 
     free(path);
+
+    t_paquete* resp = crear_paquete(PROCESO_CREADO_OK);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 }
 
 void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer) {
@@ -35,17 +39,15 @@ void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer) {
     eliminar_paquete(resp);
 }
 
-void handle_pedir_contexto(int socket_cliente, t_buffer* buffer) {
+void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) {
 
     uint32_t pid = buffer_leer_uint32(buffer);
 
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
 
-    if(ctx == NULL) return;
+    if(ctx == NULL) log_warning(logger, "No existe contexto para el proceso %d", pid);
 
     t_paquete* resp = crear_paquete(RESPUESTA_CONTEXTO);
-
-    buffer_agregar_uint32(resp->buffer, ctx->pid);
 
     buffer_agregar_uint32(resp->buffer, ctx->registros.pc);
 
