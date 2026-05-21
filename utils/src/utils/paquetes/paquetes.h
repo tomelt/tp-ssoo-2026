@@ -1,4 +1,4 @@
-#ifndef PAQUETES_H_
+ #ifndef PAQUETES_H_
 #define PAQUETES_H_
 
 #include<stdio.h>
@@ -11,21 +11,33 @@
 #include<assert.h>
 
 typedef enum {
-    //HANDSHAKES
-    KS_HANDSHAKE,
-    KM_HANDSHAKE,
-    CPU_HANDSHAKE,
-    MS_HANDSHAKE,
-    SWAP_HANDSHAKE,
-    IO_HANDSHAKE,
+  //HANDSHAKES
+  KS_HANDSHAKE,
+  KM_HANDSHAKE,
+  CPU_HANDSHAKE,
+  MS_HANDSHAKE,
+  SWAP_HANDSHAKE,
+  IO_HANDSHAKE,
 
-    //KERNEL_MEMORY
-    INSTRUCCION,
-    CREAR_PROCESO,
-    PEDIR_INSTRUCCION,
-    PEDIR_ESPACIO_LIBRE,
-    LEER_MEMORIA,
-    ESCRIBIR_MEMORIA,
+  //KERNEL_MEMORY
+  PEDIR_INSTRUCCION,
+  RESPUESTA_INSTRUCCION,
+
+  PEDIR_CONTEXTO,
+  RESPUESTA_CONTEXTO,
+
+  ACTUALIZAR_CONTEXTO,
+
+  PEDIR_ESPACIO_LIBRE,
+  RESPUESTA_ESPACIO_LIBRE,
+
+  LEER_MEMORIA,
+  LECTURA_OK,
+
+  ESCRIBIR_MEMORIA,
+  ESCRITURA_OK,
+
+  CREAR_PROCESO
     
 } t_opcode;
 
@@ -54,7 +66,7 @@ void eliminar_buffer(t_buffer*);
 /* FUNCIONES DE AGREGAR BUFFER */
 void buffer_agregar_uint32(t_buffer*, uint32_t);
 void buffer_agregar_uint8(t_buffer*, uint8_t);
-void buffer_agregar_string(t_buffer*, uint32_t, char*);
+void buffer_agregar_string(t_buffer*, char*);
 
 /* FUNCIONES DE LEER BUFFER*/
 void leer_de_buffer(t_buffer*, void*, unsigned int);

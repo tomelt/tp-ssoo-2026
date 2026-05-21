@@ -9,8 +9,6 @@
 #include <commons/string.h>
 #include <commons/collections/dictionary.h>
 
-
-
 typedef struct {
     uint32_t pc;        // Program Counter, indica la próxima instrucción a ejecuta 
     uint8_t ax;         // Registro Numérico de propósito general 
@@ -43,8 +41,9 @@ typedef struct {
 
 void iniciar_contextos();
 void crear_contexto(uint32_t);
-t_contexto_ejecucion* obtener_contexto();
-void actualizar_contexto();
-void eliminar_contexto();
+t_contexto_ejecucion* obtener_contexto(uint32_t);
+void actualizar_contexto(t_contexto_ejecucion*);
+void eliminar_contexto(uint32_t);
+void destruir_contextos();
 
 #endif

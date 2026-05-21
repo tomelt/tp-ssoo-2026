@@ -36,6 +36,10 @@ void adherir_buffer(t_paquete* paquete, unsigned int size) {
 }
 
 void agregar_a_buffer(t_buffer* buffer, void* data, unsigned int size) {
+    if(buffer->offset + size > buffer->size){
+        perror("Buffer overflow");
+        exit(EXIT_FAILURE);
+    }
     memcpy(buffer->stream + buffer->offset, data, size);
     buffer->offset += size;
 }
@@ -59,7 +63,8 @@ void buffer_agregar_uint8(t_buffer* buffer, uint8_t data) {
     agregar_a_buffer(buffer, &data, sizeof(uint8_t));
 }
 
-void buffer_agregar_string(t_buffer* buffer, uint32_t longitud, char* string) {
+void buffer_agregar_string(t_buffer* buffer, char* string) {
+    uint32_t longitud = strlen(string) + 1;
     agregar_a_buffer(buffer, &longitud, sizeof(uint32_t));
     agregar_a_buffer(buffer, string, longitud);
 }

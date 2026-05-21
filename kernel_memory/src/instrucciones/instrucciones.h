@@ -7,9 +7,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include "../../utils/src/utils/paquetes/paquetes.h"
+#include <../../utils/src/utils/paquetes/paquetes.h>
+#include <contexto/contexto.h>
 
+void iniciar_instrucciones();
 t_list* cargar_instrucciones(char*);
+void crear_proceso(int, char*);
 char* obtener_instruccion(int, int);
 void guardar_instrucciones(int, t_list*);
 void manejar_crear_proceso(t_buffer*);

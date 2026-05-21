@@ -12,7 +12,7 @@ void manejo_memoria_libre(int socket) {
 void manejo_leer_memoria(int socket) {
     t_paquete* resp = crear_paquete(LEER_MEMORIA);
 
-    buffer_agregar_string(resp->buffer, 3, "OK");
+    buffer_agregar_string(resp->buffer, "OK");
 
     enviar_paquete(resp, socket);
     eliminar_paquete(resp);
@@ -21,7 +21,7 @@ void manejo_leer_memoria(int socket) {
 void manejo_escribir_memoria(int socket) {
     t_paquete* resp = crear_paquete(ESCRIBIR_MEMORIA);
 
-    buffer_agregar_string(resp->buffer, 3, "OK");
+    buffer_agregar_string(resp->buffer, "OK");
 
     enviar_paquete(resp, socket);
     eliminar_paquete(resp);

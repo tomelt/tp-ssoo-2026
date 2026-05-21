@@ -4,10 +4,10 @@
 #include <commons/log.h>
 #include <utils/paquetes/paquetes.h>
 #include <utils/hilos/hilos.h>
-#include "../instrucciones/instrucciones.h"
-#include "../contexto/contexto.h"
-#include "../memoria/memoria.h"
-
+#include <handlersMemoria/handlersMemoria.h>
+#include <instrucciones/instrucciones.h>
+#include <contexto/contexto.h>
+#include <memoria/memoria.h>
 
 void atenderClienteMemoria(int, t_log* );
 void responderCpu(t_paquete* , int , t_log* );
