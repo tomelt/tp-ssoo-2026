@@ -124,6 +124,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         return;
     }
     switch (paquete->opcode){
+        
     case CPU_FIN_QUANTUM:
     {
         uint32_t pid = buffer_leer_uint32(paquete->buffer);
@@ -138,6 +139,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         desalojar_por_fin_de_quantum(cpu);
         break;
     }
+
     case SLEEP_OP:
     {
         uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
@@ -182,6 +184,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
     break;
     }
+
     case STDOUT_OP:
     {
         uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
@@ -219,7 +222,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         break;
     }
 
-        case MUTEX_CREATE_OP:
+    case MUTEX_CREATE_OP:
     {
         uint32_t tam = buffer_leer_uint32(paquete->buffer);
         char* nombre = buffer_leer_string(paquete->buffer, tam);
