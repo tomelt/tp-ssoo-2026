@@ -1,5 +1,6 @@
 #include "io_kernel.h"
  
+<<<<<<< HEAD
 void bloquear_proceso_por_io(t_proceso* proceso)
 {
     cambiar_estado(proceso, BLOCK);
@@ -118,4 +119,17 @@ void finalizar_io(t_io* io, t_paquete* paquete){
     }
     pthread_mutex_unlock(&io->mutex);
 }
+=======
+void enviar_sleep_a_io(t_io* io, uint32_t pid, uint32_t tiempo_ms) {
+    t_paquete* paquete = crear_paquete(SLEEP_IO);
+>>>>>>> origin/KernelScheduler-MutexyBlock
 
+    adherir_buffer(paquete,
+                   sizeof(uint32_t)   // PID
+                 + sizeof(uint32_t)); // tiempo
+
+    buffer_agregar_uint32(paquete->buffer, pid);
+    buffer_agregar_uint32(paquete->buffer, tiempo_ms);
+
+    enviar_paquete(paquete, io->fd);
+}
