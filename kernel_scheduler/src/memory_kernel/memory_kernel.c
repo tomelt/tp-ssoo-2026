@@ -1,0 +1,87 @@
+#include "memory_kernel.h"
+#include "../planificacion/planificacion.h"
+extern int socket_memoria;
+pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
+
+
+void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
+    //Kernel Memory recibe PID y path de instrucciones
+    
+    uint32_t longitud_path = strlen(proceso->path_instrucciones) + 1;
+    t_paquete* paquete = crear_paquete(CREAR_PROCESO);    
+    adherir_buffer(paquete,   
+                   sizeof(uint32_t)              // PID
+                 + sizeof(uint32_t)              // longitud del string 
+                 + longitud_path);               // path
+
+    buffer_agregar_uint32(paquete->buffer, proceso->pcb.pid);
+    buffer_agregar_string(paquete->buffer, longitud_path, proceso->path_instrucciones);
+
+    enviar_paquete(paquete, socket_memoria); // enviar paquete ya libera paquete
+
+} 
+
+char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio)
+{
+    pthread_mutex_lock(&mutex_memoria);
+    t_paquete* paquete = crear_paquete(LEER_MEMORIA);
+    // PID + direccion logica + tamaño.
+    adherir_buffer(paquete, sizeof(uint32_t) * 3);
+    buffer_agregar_uint32(paquete->buffer, pid);
+    buffer_agregar_uint32(paquete->buffer, direccion_logica);
+    buffer_agregar_uint32(paquete->buffer, tamanio);
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+
+    if (respuesta == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(loggerScheduler, "kernel memory se desconectó al LEER_MEMORIA");
+        return NULL;
+    }
+
+    char* contenido = malloc(tamanio);
+
+    // memory debe devolver tamanio bytes
+    leer_de_buffer(respuesta->buffer, contenido, tamanio);
+
+    eliminar_paquete(respuesta);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    return contenido;
+}
+
+bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, void* datos)
+{
+    pthread_mutex_lock(&mutex_memoria);
+    t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+    // PID + direccion logica + tamaño + bytes a escribir
+    adherir_buffer(paquete, sizeof(uint32_t) * 3 + tamanio);
+    buffer_agregar_uint32(paquete->buffer, pid);
+    buffer_agregar_uint32(paquete->buffer, direccion_logica);
+    buffer_agregar_uint32(paquete->buffer, tamanio);
+    agregar_a_buffer(paquete->buffer, datos, tamanio);
+    enviar_paquete(paquete, socket_memoria);
+    pthread_mutex_unlock(&mutex_memoria);
+    
+    // memory debe  confirmar el pedido
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+
+    if (respuesta == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(loggerScheduler, "Kernel Memory se desconectó durante ESCRIBIR_MEMORIA");
+        return false;
+    }
+
+    bool ok = respuesta->opcode == OK;
+
+    if (!ok) {
+        log_error(loggerScheduler, "Respuesta inválida de Kernel Memory para ESCRIBIR_MEMORIA");
+    }
+
+    eliminar_paquete(respuesta);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    return ok;
+
+}
