@@ -20,8 +20,6 @@
 /* ===== LOGGER ===== */
 extern t_log *loggerScheduler;
 
-<<<<<<< HEAD
-=======
 /* ===== MONITORES ===== */
 extern t_monitor_queue* monitor_new;
 extern t_monitor_list*  monitor_ready;
@@ -40,7 +38,6 @@ extern sem_t sem_cpu_disponible;
 extern pthread_t hilo_planif_corto_plazo;
 extern pthread_t hilo_planif_largo_plazo;
 
->>>>>>> 3e528cc1fdafc54c1f4aa6b74b16dfce051ffa54
 /* ===== ESTADOS ===== */
 typedef enum
 {

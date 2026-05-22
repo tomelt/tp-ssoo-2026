@@ -6,14 +6,9 @@
 #include <pthread.h>
 #include <utils/hilos/hilos.h>
 #include "../planificacion/planificacion.h"
-<<<<<<< HEAD
-#include "../planif_corto_plazo/planif_corto_plazo.h"
-#include "../io_kernel/io_kernel.h"
-=======
 #include "../io_kernel/io_kernel.h"
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../planif_corto_plazo/planif_corto_plazo.h"
->>>>>>> 3e528cc1fdafc54c1f4aa6b74b16dfce051ffa54
 
 void* hilo_atender_cliente(void*);
 void atenderClienteScheduler(int, t_log*);

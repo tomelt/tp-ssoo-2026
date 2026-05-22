@@ -150,7 +150,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
         
         proceso->tiempo_sleep_io = tiempo_ms;
-        //t_io* io = buscar_io_por_tipo("SLEEP");
+        t_io* io = buscar_io_por_tipo("SLEEP");
         
         bloquear_proceso_por_io(proceso);
         sem_post(&sem_cpu_disponible);
@@ -284,9 +284,5 @@ void paquete_io(t_paquete* paquete, int socket, t_log* logger){
     default:
         log_warning(logger, "Opcode inválido para IO: %d", paquete->opcode);
         break;
-<<<<<<< HEAD
-    }   
-=======
     }
->>>>>>> 3e528cc1fdafc54c1f4aa6b74b16dfce051ffa54
 }
