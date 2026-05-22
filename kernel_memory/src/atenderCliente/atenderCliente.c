@@ -21,11 +21,15 @@ void* atenderClienteMemoria(void* arg) {
                 
                 uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
                 log_info(logger, "## CPU %d conectada", idCpu);
+                int32_t confirmacion = 1;
+                send(socket_cliente, &confirmacion, sizeof(int32_t), 0);
                 break;
             }
 
             case KS_HANDSHAKE: {
                 log_info(logger, "## Kernel Scheduler conectado");
+                int32_t confirmacion = 1;
+                send(socket_cliente, &confirmacion, sizeof(int32_t), 0);
                 break;
             }
 
@@ -62,12 +66,12 @@ void* atenderClienteMemoria(void* arg) {
             }
 
             case LEER_MEMORIA: {
-                handle_lectura_mock(socket_cliente);
+                handle_lectura(socket_cliente, paquete->buffer);
                 break;
             }
 
             case ESCRIBIR_MEMORIA: {
-                handle_escritura_mock(socket_cliente);
+                handle_escritura(socket_cliente, paquete->buffer);
                 break;
             }
 

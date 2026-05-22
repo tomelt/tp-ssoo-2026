@@ -1,44 +1,16 @@
 #include <cargarConfig/cargarConfig.h>
 
-t_log_level logLevel(){
-    return log_level_from_string(config_get_string_value(cpuConfig, "LOG_LEVEL")); 
-}
+configValor *copiarConfig(t_config *config_cpu, char *id) {
+    configValor *valores_cpu = malloc(sizeof(configValor));
 
-int32_t idCpu(){
-    return config_get_int_value(cpuConfig, "ID_CPU");
-}
+    valores_cpu->log_level = log_level_de_config(config_cpu);
+    valores_cpu->ipMemoria = config_get_string_value(config_cpu, "IP_MEMORIA");
+    valores_cpu->puertoMemoria = config_get_string_value(config_cpu, "PUERTO_MEMORIA");
+    valores_cpu->ipScheduler = config_get_string_value(config_cpu, "IP_SCHEDULER");
+    valores_cpu->puertoScheduler = config_get_string_value(config_cpu, "PUERTO_SCHEDULER");
+    valores_cpu->ip_kernel_memory = config_get_string_value(config_cpu, "IP_KERNEL_MEMORY");
+    valores_cpu->puerto_kernel_memory = config_get_string_value(config_cpu, "PUERTO_KERNEL_MEMORY");
+    valores_cpu->idCpu = atoi(id);
 
-char* ipMemoria(){
-    return config_get_string_value(cpuConfig, "IP_MEMORIA");
-}
-
-char* puertoMemoria(){
-    return config_get_string_value(cpuConfig, "PUERTO_MEMORIA");
-}
-
-char* ipScheduler(){
-    return config_get_string_value(cpuConfig, "IP_SCHEDULER");
-}
-
-char* puertoScheduler(){
-    return config_get_string_value(cpuConfig, "PUERTO_SCHEDULER");
-}
-
-char* ip_kernel_memory() {
-    return config_get_string_value(cpuConfig, "IP_KERNEL_MEMORY");
-}
-
-char* puerto_kernel_memory() {
-    return config_get_string_value(cpuConfig, "PUERTO_KERNEL_MEMORY");
-}
-
-void copiarConfig(){
-    valoresCpu.log_level = logLevel();
-    valoresCpu.idCpu = idCpu();
-    valoresCpu.ipMemoria = ipMemoria();
-    valoresCpu.puertoMemoria = puertoMemoria();
-    valoresCpu.ipScheduler = ipScheduler();
-    valoresCpu.puertoScheduler = puertoScheduler();
-    valoresCpu.ip_kernel_memory = ip_kernel_memory();
-    valoresCpu.puerto_kernel_memory = puerto_kernel_memory();
+    return valores_cpu;
 }
