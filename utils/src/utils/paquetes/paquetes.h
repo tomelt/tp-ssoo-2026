@@ -11,7 +11,6 @@
 #include<assert.h>
 
 typedef enum {
-<<<<<<< HEAD
   //HANDSHAKES
   KS_HANDSHAKE,
   KM_HANDSHAKE,
@@ -19,6 +18,9 @@ typedef enum {
   MS_HANDSHAKE,
   SWAP_HANDSHAKE,
   IO_HANDSHAKE,
+
+  CPU_DISPATCH_HANDSHAKE,
+  CPU_INTERRUPT_HANDSHAKE,
 
   //KERNEL_MEMORY
   PEDIR_INSTRUCCION,
@@ -39,66 +41,38 @@ typedef enum {
   ESCRITURA_OK,
 
   CREAR_PROCESO,
-  PROCESO_CREADO_OK
-=======
-    //HANDSHAKES
-    KS_HANDSHAKE,
-    KM_HANDSHAKE,
+  PROCESO_CREADO_OK,
 
-    CPU_DISPATCH_HANDSHAKE,
-    CPU_INTERRUPT_HANDSHAKE,
-    
-    MS_HANDSHAKE,
-    SWAP_HANDSHAKE,
-    IO_HANDSHAKE,
-
-    //KERNEL_MEMORY
-    INSTRUCCION,
-    CREAR_PROCESO,
-    PEDIR_INSTRUCCION,
-    PEDIR_ESPACIO_LIBRE,
-    LEER_MEMORIA,
-    ESCRIBIR_MEMORIA,
+  INSTRUCCION,
 
 
-    //SCHEDULER -> CPU
-    INTERRUPCION_FIN_QUANTUM, //
-    DISPATCH_PROCESO,
+  //SCHEDULER -> CPU
+  INTERRUPCION_FIN_QUANTUM, //
+  DISPATCH_PROCESO,
 
-    //CPU -> SCHEDULER
-    FIN_PROCESO,
-    CPU_FIN_QUANTUM, //
+  //CPU -> SCHEDULER
+  FIN_PROCESO,
+  CPU_FIN_QUANTUM, //
 
-    //IO
-    IO_SLEEP,
-    IO_STDIN,
-    IO_STDOUT,
-    IO_FIN,
+  //IO
+  IO_SLEEP,
+  IO_STDIN,
+  IO_STDOUT,
+  IO_FIN,
 
-    SLEEP_OP,
-    SLEEP_IO,
-    STDIN_OP,
-    STDOUT_OP,
+  SLEEP_OP,
+  SLEEP_IO,
+  STDIN_OP,
+  STDOUT_OP,
 
-    /*IO cuando termina el sleep manda un paquete con opcode IO_FIN al Kernel 
-    y el Kernel cuando le manda el pedido usa SLEEP_IO con PID y tiempo.
-    
-    IO se conecta    →  IO  manda IO_SLEEP   →  Kernel registra que es una IO de tipo SLEEP
+  //MUTEX
+  MUTEX_CREATE_OP,
+  MUTEX_LOCK_OP,
+  MUTEX_UNLOCK_OP,
+  MUTEX_OK,
+  MUTEX_BLOQUEADO,
 
-    Proceso ejecuta SLEEP 3000:
-    CPU              →  CPU manda SLEEP_OP   →  Kernel recibe, bloquea proceso
-    Kernel           →  manda SLEEP_IO       →  IO ejecuta usleep(3000ms)
-    IO termina       →  IO  manda IO_FIN     →  Kernel desbloquea proceso → READY*/
-
-    //MUTEX
-    MUTEX_CREATE_OP,
-    MUTEX_LOCK_OP,
-    MUTEX_UNLOCK_OP,
-    MUTEX_OK,
-    MUTEX_BLOQUEADO,
-
-    OK
->>>>>>> kernelScheduler
+  OK
     
 } t_opcode;
 

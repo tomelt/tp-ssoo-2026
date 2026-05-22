@@ -15,7 +15,8 @@ void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
                  + longitud_path);               // path
 
     buffer_agregar_uint32(paquete->buffer, proceso->pcb.pid);
-    buffer_agregar_string(paquete->buffer, longitud_path, proceso->path_instrucciones);
+    buffer_agregar_string(paquete->buffer,proceso->path_instrucciones);
+    //buffer_agregar_string(paquete->buffer, longitud_path, proceso->path_instrucciones);
 
     enviar_paquete(paquete, socket_memoria); // enviar paquete ya libera paquete
 
