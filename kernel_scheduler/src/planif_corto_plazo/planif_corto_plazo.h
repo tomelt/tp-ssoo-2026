@@ -4,6 +4,7 @@
 #include <cpu_kernel/cpu_kernel.h>
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 
+
 //Se encargará de gestionar las transiciones entre los estados READY y EXEC. 
 
 

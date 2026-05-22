@@ -154,11 +154,11 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
         
         bloquear_proceso_por_io(proceso);
         sem_post(&sem_cpu_disponible);
-        if (io_sleep == NULL) {
+        if (io == NULL) {
             log_error(logger, "No hay IO de tipo SLEEP conectada");
             break;
         }
-        enviar_o_encolar_io(io_sleep, proceso);
+        enviar_o_encolar_io(io , proceso);
         break;
     }
     
@@ -284,5 +284,9 @@ void paquete_io(t_paquete* paquete, int socket, t_log* logger){
     default:
         log_warning(logger, "Opcode inválido para IO: %d", paquete->opcode);
         break;
+<<<<<<< HEAD
     }   
+=======
+    }
+>>>>>>> 3e528cc1fdafc54c1f4aa6b74b16dfce051ffa54
 }

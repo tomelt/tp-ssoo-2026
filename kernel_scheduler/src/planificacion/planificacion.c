@@ -1,13 +1,19 @@
 #include "planificacion.h"
 
 #include <string.h> // para strdup
-
+#include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../cargarConfig/cargarConfig.h"
 #include <planif_corto_plazo/planif_corto_plazo.h>
 
 t_io* io_sleep;
 t_io* io_stdin;
 t_io* io_stdout;
+
+t_monitor_queue* monitor_new = NULL;
+t_monitor_list* monitor_ready = NULL;
+t_monitor_list* monitor_bloq = NULL;
+t_monitor_list* monitor_exit = NULL;
+t_monitor_list* monitor_cpus = NULL;
 
 /* ===== VARIABLES ===== */   
 static uint32_t pid_counter = 0;

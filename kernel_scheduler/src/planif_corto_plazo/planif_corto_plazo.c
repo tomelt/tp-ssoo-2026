@@ -1,5 +1,5 @@
 #include "planif_corto_plazo.h"
-
+#include "../planif_largo_plazo/planif_largo_plazo.h"
 t_algoritmo_planif algoritmo_actual;
 uint32_t quantum_ms;
 

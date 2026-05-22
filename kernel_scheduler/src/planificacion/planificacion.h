@@ -16,9 +16,31 @@
 
 #include <monitor/monitor.h>
 
+
 /* ===== LOGGER ===== */
 extern t_log *loggerScheduler;
 
+<<<<<<< HEAD
+=======
+/* ===== MONITORES ===== */
+extern t_monitor_queue* monitor_new;
+extern t_monitor_list*  monitor_ready;
+extern t_monitor_list*  monitor_bloq;
+extern t_monitor_list*  monitor_exit;
+extern t_monitor_list*  monitor_cpus;
+//extern t_monitor_list* monitor_ios;
+
+
+/* ===== SEMAFOROS ===== */
+extern sem_t sem_procesos_en_new;
+extern sem_t sem_procesos_en_ready;
+extern sem_t sem_cpu_disponible;
+
+/* ===== HILOS PLANIFICADORES ===== */
+extern pthread_t hilo_planif_corto_plazo;
+extern pthread_t hilo_planif_largo_plazo;
+
+>>>>>>> 3e528cc1fdafc54c1f4aa6b74b16dfce051ffa54
 /* ===== ESTADOS ===== */
 typedef enum
 {
@@ -53,7 +75,7 @@ typedef struct
     char* tipo; // SLEEP STDIN STDOUT
     int fd;
     bool ocupada;
-    t_proceso* t_proceso_actual;
+    t_proceso* proceso_actual;
     t_queue* cola_bloqueados; 
     pthread_mutex_t mutex;
 
