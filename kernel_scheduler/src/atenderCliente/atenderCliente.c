@@ -141,7 +141,8 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
     }
 
     case SLEEP_OP:
-    {
+    {   
+        uint32_t pid = buffer_leer_uint32(paquete->buffer);
         uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
         pthread_mutex_lock(&cpu->mutex);
         t_proceso* proceso = cpu->proceso_actual;
@@ -164,6 +165,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
     
     case STDIN_OP:
     {
+        uint32_t pid = buffer_leer_uint32(paquete->buffer);
         uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
         uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
         pthread_mutex_lock(&cpu->mutex);
@@ -187,6 +189,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
     case STDOUT_OP:
     {
+        uint32_t pid = buffer_leer_uint32(paquete->buffer);
         uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
         uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
         pthread_mutex_lock(&cpu->mutex);
