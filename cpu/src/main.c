@@ -1,40 +1,71 @@
 #include <utils/hello.h>
 #include <utils/iniciar/iniciar.h>
-#include <cargarConfig/cargarConfig.h>
 #include <utils/sockets/sockets.h>
+#include <utils/paquetes/paquetes.h>
 #include <utils/handshake/handshake.h>
+#include <cargarConfig/cargarConfig.h>
+#include <contexto/contexto.h>
+#include <ciclo/ciclo.h>
+#include <fcntl.h>
+#include <string.h>
 #include <handshake/handshake.h>
 
 t_config* cpuConfig = NULL;
 configValor valoresCpu;
 
-//Uso: ./cpu [Config] [ID]
+//Uso: ./cpu [Archivo Config] [Identificador]
 int main(int argc, char* argv[]) {
-    if (argc < 3)
-    {
-      printf ("Faltan parametros\n");
-      return EXIT_FAILURE;
+    if (argc < 3) {
+        printf("Uso: ./cpu [Archivo Config] [Identificador]\n");
+        return EXIT_FAILURE;
     }
 
     cpuConfig = iniciarConfig(argv[1]);
     copiarConfig();
 
-    uint32_t idCpu = atoi(argv[2]);
+    uint32_t id_cpu = (uint32_t) valoresCpu.idCpu;
 
-    t_log * loggerCpu = iniciarLog("cpu.log", "LogCpu", valoresCpu.log_level);
-    log_info(loggerCpu, "## CPU iniciado correctamente");
+    char nombre_log[32];
+    snprintf(nombre_log, sizeof(nombre_log), "cpu_%s.log", argv[2]);
+    t_log* loggerCpu = iniciarLog(nombre_log, "LogCPU", valoresCpu.log_level);
+    log_info(loggerCpu, "## CPU %u iniciada correctamente", id_cpu);
 
+    // === Kernel Memory ===
+    int socket_memoria = iniciar_cliente(valoresCpu.ip_kernel_memory, valoresCpu.puerto_kernel_memory);
+    mandarHandshakeCPU(socket_memoria, CPU_HANDSHAKE, id_cpu);
+    resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerCpu);
+    log_info(loggerCpu, "## Conectado a Kernel Memory");
 
-    int socket_scheduler = iniciar_cliente(valoresCpu.ipScheduler, valoresCpu.puertoScheduler);
+    // === Kernel Scheduler - dispatch ===
+    int socket_dispatch = iniciar_cliente(valoresCpu.ipScheduler, valoresCpu.puertoScheduler);
+    mandarHandshakeCPU(socket_dispatch, CPU_DISPATCH_HANDSHAKE, id_cpu);
+    resultadoHandshake(socket_dispatch, "KERNEL SCHEDULER (dispatch)", loggerCpu);
 
-    mandarHandshakeCPU(socket_scheduler, idCpu);
-    resultadoHandshake(socket_scheduler, "Kernel Scheduler", loggerCpu);
-    log_info(loggerCpu, "## CPU %u Conectada", idCpu);
-    
-    
-    int socket_kernel_memory = iniciar_cliente(valoresCpu.ip_kernel_memory, valoresCpu.puerto_kernel_memory);
-    mandarHandshakeCPU(socket_kernel_memory, idCpu);
-    resultadoHandshake(socket_kernel_memory, "Kernel Memory", loggerCpu);
+    // === Kernel Scheduler - interrupt ===
+    int socket_interrupt = iniciar_cliente(valoresCpu.ipScheduler, valoresCpu.puertoScheduler);
+    mandarHandshakeCPU(socket_interrupt, CPU_INTERRUPT_HANDSHAKE, id_cpu);
+    resultadoHandshake(socket_interrupt, "KERNEL SCHEDULER (interrupt)", loggerCpu);
+
+    log_info(loggerCpu, "## Conectado a Kernel Scheduler");
+
+    fcntl(socket_interrupt, F_SETFL, O_NONBLOCK);
+
+    while (1) {
+        t_paquete* dispatch = recibir_paquete(socket_dispatch);
+        if (dispatch == NULL) {
+            log_error(loggerCpu, "Se desconectó Kernel Scheduler");
+            break;
+        }
+
+        uint32_t pid = buffer_leer_uint32(dispatch->buffer);
+        buffer_leer_uint32(dispatch->buffer); // PC del dispatch: no se usa, el contexto manda
+        eliminar_paquete(dispatch);
+
+        t_registros registros;
+        pedir_contexto(socket_memoria, pid, &registros);
+
+        ejecutar_proceso(pid, &registros, socket_memoria, socket_dispatch, socket_interrupt, loggerCpu);
+    }
 
     return 0;
 }

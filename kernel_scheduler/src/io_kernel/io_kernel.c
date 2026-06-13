@@ -69,7 +69,7 @@ void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido){
                  + longitud);         // contenido
 
     buffer_agregar_uint32(paquete->buffer, pid);
-    buffer_agregar_string(paquete->buffer, longitud, contenido);
+    buffer_agregar_string(paquete->buffer, contenido);
 
     enviar_paquete(paquete, io->fd);
 }

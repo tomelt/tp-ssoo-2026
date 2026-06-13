@@ -9,6 +9,7 @@
 #include <planif_largo_plazo/planif_largo_plazo.h>
 #include <planif_corto_plazo/planif_corto_plazo.h>
 #include <planificacion/planificacion.h>
+#include <atenderCliente/atenderCliente.h>
 
 t_config* schedulerConfig;
 int socket_memoria;

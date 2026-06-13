@@ -3,6 +3,18 @@
 #include <unistd.h>
 #include "../handlersMemoria/handlersMemoria.h"
 
+
+void* hilo_atender_cliente(void* arg) {
+    argsCliente* args = (argsCliente*)arg;
+    int socket = args->socketCliente;
+    t_log* logger = args->logger;
+    free(args);
+
+    atenderClienteMemoria(socket, logger);
+
+    return NULL;
+}
+
 void atenderClienteMemoria(int socket_cliente, t_log* logger) {
     while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
@@ -11,20 +23,22 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
             close(socket_cliente);
             return;
         }
-        
         switch(paquete->opcode) {
             case CPU_HANDSHAKE: {
                 uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
                 log_info(logger, "## CPU %d conectada", idCpu);
+                confirmarHandshake(socket_cliente);
                 break;
             }
             case KS_HANDSHAKE: {
                 log_info(logger, "## Kernel Scheduler conectado");
+                confirmarHandshake(socket_cliente);
                 break;
             }
             case MS_HANDSHAKE: {
                 uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
                 log_info(logger, "## Memory Stick de %d bytes conectada", tamanio);
+                confirmarHandshake(socket_cliente);
                 break;
             }
             case CREAR_PROCESO: {
