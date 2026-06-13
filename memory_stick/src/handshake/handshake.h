@@ -4,6 +4,5 @@
 #include <utils/handshake/handshake.h>
 #include <utils/paquetes/paquetes.h>
 
-void mandarHandshakeMS(int, t_log*, uint32_t);
-
+void mandarHandshakeMS(int socket, uint32_t tamanio);
 #endif

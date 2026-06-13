@@ -1,40 +1,58 @@
 #include <utils/hello.h>
 #include <utils/iniciar/iniciar.h>
 #include <utils/sockets/sockets.h>
-#include <cargarConfig/cargarConfig.h>
+#include <utils/paquetes/paquetes.h>
 #include <utils/handshake/handshake.h>
+#include <utils/hilos/hilos.h>
+#include <cargarConfig/cargarConfig.h>
 #include <handshake/handshake.h>
+#include <atenderCpu/atenderCpu.h>
+#include <pthread.h>
+#include <stdlib.h>
 
 t_config* stickConfig = NULL;
 configValor valoresStick;
 
-//Uso: ./memory_stick [Config] [Tamaño]
+void* memoria = NULL;
+uint32_t tamanio_memoria;
+int memory_delay;
+
+//Uso: ./memory_stick [Archivo Config] [Tamaño]
 int main(int argc, char* argv[]) {
-    if (argc < 3)
-    {
-      printf ("Faltan parametros \n");
-      return EXIT_FAILURE;
+    if (argc < 3) {
+        printf("Uso: ./memory_stick [Archivo Config] [Tamaño]\n");
+        return EXIT_FAILURE;
     }
 
-    uint32_t tamanioStick = atoi(argv[2]);
+    tamanio_memoria = (uint32_t) atoi(argv[2]);
 
     stickConfig = iniciarConfig(argv[1]);
     copiarConfig();
+    memory_delay = valoresStick.memoryDelay;
 
-    t_log* loggerStick = iniciarLog("memoryStick.log", "LogMemoryStick", valoresStick.log_level);
-    log_info(loggerStick, "## MEMORY STICK iniciado correctamente");
+    t_log* loggerMS = iniciarLog("memory_stick.log", "LogMemoryStick", valoresStick.log_level);
 
+    memoria = malloc(tamanio_memoria);
+    if (memoria == NULL) {
+        log_error(loggerMS, "No se pudo reservar memoria");
+        return EXIT_FAILURE;
+    }
 
     int socket_memoria = iniciar_cliente(valoresStick.ipMemoria, valoresStick.puertoMemoria);
+    mandarHandshakeMS(socket_memoria, tamanio_memoria);
+    resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerMS);
+    log_info(loggerMS, "## Conectado a Kernel Memory");
 
-    mandarHandshakeMS(socket_memoria, loggerStick, tamanioStick);
-    log_info (loggerStick, "## Conectado a Kernel Memory");
+    int socket_servidor = iniciar_server(valoresStick.puertoStick);
 
-    int socketServidorStick = iniciar_server(valoresStick.puertoStick);
+    while (1) {
+        int socket_cliente = esperar_cliente(loggerMS, "Memory Stick", socket_servidor);
+        if (socket_cliente == -1) continue;
 
-    while(1){
-        int socketCpu = esperar_cliente(loggerStick, "Memory Stick", socketServidorStick);
-        //LOGICA ATENDER CPU
+        argsCliente* args = paqueteHilo(loggerMS, socket_cliente);
+        pthread_t hilo;
+        pthread_create(&hilo, NULL, hilo_atender_cliente, (void*)args);
+        pthread_detach(hilo);
     }
 
     return 0;

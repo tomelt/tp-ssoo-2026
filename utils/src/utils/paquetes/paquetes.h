@@ -61,6 +61,12 @@ typedef enum {
     MUTEX_OK,
     MUTEX_BLOQUEADO,
 
+    //MEMORY STICK
+    ESCRIBIR_STICK,
+    ESCRITURA_STICK_OK,
+    LEER_STICK,
+    LECTURA_STICK_OK,
+
     OK
 } t_opcode;
 
