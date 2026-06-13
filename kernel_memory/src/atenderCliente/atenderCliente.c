@@ -63,7 +63,7 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
                 break;
             }
             case LEER_MEMORIA: {
-                handle_lectura_mock(socket_cliente);
+                handle_lectura_mock(socket_cliente, paquete->buffer);
                 break;
             }
             case ESCRIBIR_MEMORIA: {

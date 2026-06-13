@@ -97,11 +97,10 @@ t_resultado_execute ejecutar_instruccion(t_instruccion* instr, t_registros* regi
         }
 
         case OP_EXIT:
-            return ES_SYSCALL;
-
         case OP_SLEEP:
         case OP_STDIN:
         case OP_STDOUT:
+            return ES_SYSCALL;
         case OP_INIT_PROC:
         case OP_MEM_ALLOC:
         case OP_MEM_FREE:

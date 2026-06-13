@@ -30,7 +30,7 @@ void ejecutar_proceso(uint32_t pid, t_registros* registros, int socket_memoria, 
         if (resultado == ES_SYSCALL) {
             registros->pc++;
             actualizar_contexto(socket_memoria, pid, registros);
-            enviar_syscall(instr, pid, socket_dispatch, logger);
+            enviar_syscall(instr, registros, pid, socket_dispatch, logger);
             destruir_instruccion(instr);
             return;
         }

@@ -78,9 +78,16 @@ void handle_memoria_libre(int socket_cliente) {
     enviar_paquete(resp, socket_cliente);
 }
 
-void handle_lectura_mock(int socket_cliente) {
+void handle_lectura_mock(int socket_cliente, t_buffer* buffer) {
+    buffer_leer_uint32(buffer); // pid (no usado por ahora)
+    buffer_leer_uint32(buffer); // direccion logica (no usada por ahora)
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
     t_paquete* resp = crear_paquete(LECTURA_OK);
-    adherir_buffer(resp, 0);
+    adherir_buffer(resp, tamanio);
+    if (tamanio > 0) {
+        memset(resp->buffer->stream, 0, tamanio);
+    }
     enviar_paquete(resp, socket_cliente);
 }
 

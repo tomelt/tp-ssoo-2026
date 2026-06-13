@@ -9,7 +9,8 @@ void bloquear_proceso_por_io(t_proceso* proceso)
 
 void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
     pthread_mutex_lock(&io->mutex);
-    if (io->proceso_actual != NULL) {
+
+    if (io->proceso_actual == NULL) {
         io->proceso_actual = proceso;
         pthread_mutex_unlock(&io->mutex);
 
@@ -20,16 +21,18 @@ void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
             enviar_stdin_a_io(io, proceso->pcb.pid, proceso->tamanio_io);
         }
         else if (strcmp(io->tipo, "STDOUT") == 0) {
-            char* contenido = pedir_lectura_memory(proceso->pcb.pid, proceso->direccion_logica_io,proceso->tamanio_io);
-            enviar_stdout_a_io(io, proceso->pcb.pid, contenido); 
+            char* contenido = pedir_lectura_memory(proceso->pcb.pid, proceso->direccion_logica_io, proceso->tamanio_io);
+            enviar_stdout_a_io(io, proceso->pcb.pid, contenido);
             free(contenido);
         }
+
+        log_info(loggerScheduler, "## (%d) enviado a IO %s", proceso->pcb.pid, io->tipo);
+        return;
     }
+
     queue_push(io->cola_bloqueados, proceso);
     pthread_mutex_unlock(&io->mutex);
-
     log_info(loggerScheduler, "## (%d) encolado esperando IO %s", proceso->pcb.pid, io->tipo);
-    
 }
 
 

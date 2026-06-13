@@ -13,7 +13,7 @@ void handle_pedir_instruccion(int, t_buffer*);
 void handle_pedir_contexto(int, t_buffer*, t_log*);
 void handle_actualizar_contexto(t_buffer*);
 void handle_memoria_libre(int);
-void handle_lectura_mock(int);
-void handle_escritura_mock(int);
+void handle_lectura_mock(int, t_buffer*);
+void handle_escritura_mock(int );
 
 #endif
