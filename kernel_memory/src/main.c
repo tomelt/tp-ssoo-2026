@@ -28,8 +28,6 @@ int main(int argc, char* argv[]) {
 
     int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 
-
-
     while(1){
         int socket_cliente = esperar_cliente(loggerMemory, "Kernel Memory", socketServidorMemoria);
         //DEBERIA COMPROBAR O TIRAR UN LOG SI SOCKET_CLIENTE DEVUELVE -1?

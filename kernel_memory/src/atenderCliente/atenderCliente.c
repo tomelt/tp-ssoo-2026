@@ -31,7 +31,7 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
                 break;
             }
             case KS_HANDSHAKE: {
-                log_info(logger, "## Kernel Scheduler conectado");
+                log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d",socket_cliente);
                 confirmarHandshake(socket_cliente);
                 break;
             }
@@ -42,12 +42,12 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
                 break;
             }
             case CREAR_PROCESO: {
-                handle_crear_proceso(paquete->buffer, socket_cliente);
+                handle_crear_proceso(paquete->buffer, socket_cliente, logger);
                 log_info(logger, "## Proceso creado");
                 break;
             }
             case PEDIR_INSTRUCCION: {
-                handle_pedir_instruccion(socket_cliente, paquete->buffer);
+                handle_pedir_instruccion(socket_cliente, paquete->buffer, logger);
                 break;
             }
             case PEDIR_CONTEXTO: {

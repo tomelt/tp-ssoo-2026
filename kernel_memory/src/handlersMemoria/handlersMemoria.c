@@ -2,13 +2,16 @@
 
 #define MEMORIA_LIBRE_FAKE 4096
 
-void handle_crear_proceso(t_buffer* buffer, int socket_cliente) {
+void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t longitud = buffer_leer_uint32(buffer);
     char* path = buffer_leer_string(buffer, longitud);
 
     crear_contexto(pid);
     crear_proceso(pid, path);
+    
+    log_info(logger, "## PID: %d - Proceso Creado", pid);
+    
     free(path);
 
     t_paquete* resp = crear_paquete(PROCESO_CREADO_OK);
@@ -16,11 +19,14 @@ void handle_crear_proceso(t_buffer* buffer, int socket_cliente) {
     enviar_paquete(resp, socket_cliente);
 }
 
-void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer) {
+void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t pc = buffer_leer_uint32(buffer);
     char* instruccion = obtener_instruccion(pid, pc);
+
     char* a_enviar = (instruccion == NULL) ? "EXIT" : instruccion;
+
+    log_info(logger,"## PID: %d - Obtener instrucción: %d - Instrucción: %s",pid,pc,instruccion);
 
     t_paquete* resp = crear_paquete(RESPUESTA_INSTRUCCION);
     adherir_buffer(resp, sizeof(uint32_t) + strlen(a_enviar) + 1);
