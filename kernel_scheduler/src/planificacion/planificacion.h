@@ -111,6 +111,7 @@ typedef struct
     uint32_t id;
     t_proceso *proceso_actual; // NULL si la CPU está libre
     pthread_mutex_t mutex;
+    bool conectada;
 } t_cpu;
 
 /* ===== IO GLOBALES ===== */
@@ -129,7 +130,7 @@ typedef struct {
 extern t_monitor_list* monitor_mutexes;
 
 t_mutex_so* buscar_mutex_por_nombre(char* nombre);
-void        mutex_create(char* nombre);
+void        mutex_create(char* nombre, t_cpu* cpu);
 void        mutex_lock  (char* nombre, t_cpu* cpu);
 void        mutex_unlock(char* nombre, t_cpu* cpu);
 

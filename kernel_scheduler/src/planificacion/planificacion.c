@@ -134,7 +134,7 @@ void cambiar_prioridad(t_proceso *proceso, uint32_t nueva_prioridad)
 void reordenar_proceso_en_ready(t_proceso* proceso) {
     
     if (algoritmo_actual != CMN) return;
-    
+
     monitor_list_remove_element(monitor_ready, proceso);
    
     monitor_list_add_sorted(monitor_ready, proceso, comparador_prioridad);
@@ -276,9 +276,12 @@ void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch)
     if(cpu == NULL){
         cpu = crear_cpu(id_cpu);
     }
+
     pthread_mutex_lock(&cpu->mutex);
     cpu->fd_dispatch = socket_dispatch;
-    if (cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1 && cpu->proceso_actual == NULL) {
+
+    if (cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1 && !cpu->conectada) {
+        cpu->conectada = true;
         sem_post(&sem_cpu_disponible);
         log_info(loggerScheduler, "## CPU %d Conectada", id_cpu);
     }
@@ -295,8 +298,9 @@ void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt) {
     pthread_mutex_lock(&cpu->mutex);
     cpu->fd_interrupt = socket_interrupt;
 
-    if (cpu->fd_interrupt != -1 && cpu->fd_dispatch != -1 && cpu->proceso_actual == NULL) {
+    if (cpu->fd_interrupt != -1 && cpu->fd_dispatch != -1 && !cpu->conectada) {
 
+        cpu->conectada = true;
         sem_post(&sem_cpu_disponible);
         log_info(loggerScheduler, "## CPU %u Conectada", id_cpu);
     }
@@ -311,6 +315,7 @@ t_cpu* crear_cpu(uint32_t id_cpu) {
     cpu->fd_dispatch = -1;
     cpu->fd_interrupt = -1;
     cpu->proceso_actual = NULL;
+    cpu->conectada = false;
 
     pthread_mutex_init(&cpu->mutex, NULL);
 
@@ -372,24 +377,28 @@ t_mutex_so* buscar_mutex_por_nombre(char* nombre) {
     return encontrado;
 }
 
-void mutex_create(char* nombre) {
+void mutex_create(char* nombre, t_cpu* cpu) {
     // Si ya existe no lo recreamos
     if (buscar_mutex_por_nombre(nombre) != NULL) {
         log_warning(loggerScheduler, "MUTEX_CREATE: '%s' ya existe", nombre);
-        return;
+    } else{ 
+
+        t_mutex_so* m = malloc(sizeof(t_mutex_so));
+
+        m->nombre = strdup(nombre);
+        m->duenio = NULL;
+        m->cola_esperando = queue_create();
+
+        pthread_mutex_init(&m->mutex, NULL);
+
+        monitor_list_add(monitor_mutexes, m);
+
+        log_info(loggerScheduler, "## Mutex '%s' creado", nombre);
     }
 
-    t_mutex_so* m = malloc(sizeof(t_mutex_so));
-
-    m->nombre = strdup(nombre);
-    m->duenio = NULL;
-    m->cola_esperando = queue_create();
-
-    pthread_mutex_init(&m->mutex, NULL);
-
-    monitor_list_add(monitor_mutexes, m);
-
-    log_info(loggerScheduler, "## Mutex '%s' creado", nombre);
+    t_paquete* respuesta = crear_paquete(MUTEX_OK);
+    adherir_buffer(respuesta, 0);
+    enviar_paquete(respuesta, cpu->fd_dispatch);
 }
 
 void mutex_lock(char* nombre, t_cpu* cpu) {

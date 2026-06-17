@@ -188,6 +188,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
+                log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso->pcb.pid);
                 mover_a_exit(proceso);
             }
 
@@ -202,7 +203,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE",
                      cpu->proceso_actual->pcb.pid);
 
-            mutex_create(nombre);
+            mutex_create(nombre, cpu);
             free(nombre);
             break;
         }
