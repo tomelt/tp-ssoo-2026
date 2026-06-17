@@ -1,6 +1,7 @@
 #include "planif_largo_plazo.h"
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../memory_kernel/memory_kernel.h"
+#include "../planificacion/planificacion.h"
 
 void iniciar_planif_largo_plazo(){
 
@@ -44,8 +45,11 @@ void mover_a_ready(t_proceso *proceso)
 {
     cambiar_estado(proceso, READY); // loggea la transición
 
-    monitor_list_add(monitor_ready, proceso); // Lo dejamos como lista porque hay que agregar CMN
-
+    if (algoritmo_actual == CMN) {
+        monitor_list_add_sorted(monitor_ready, proceso, comparador_prioridad);
+    } else {
+        monitor_list_add(monitor_ready, proceso); // FIFO y RR: orden de llegada
+    }
     sem_post(&sem_procesos_en_ready); // signal al corto plazo
 }
 

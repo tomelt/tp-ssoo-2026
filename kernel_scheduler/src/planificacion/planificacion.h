@@ -61,6 +61,7 @@ typedef struct
 {
     t_pcb pcb;
     uint32_t prioridad;
+    uint32_t prioridad_original;
     char *path_instrucciones;
 
     uint32_t tiempo_sleep_io;          // para SLEEP.
@@ -150,7 +151,9 @@ void cambiar_estado(t_proceso *proceso, t_estado_proceso nuevo_estado);
 char *estado_a_string(t_estado_proceso estado);
 t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones);
 void cargar_algoritmo_planificacion();
-
+void cambiar_prioridad(t_proceso* proceso, uint32_t nueva_prioridad);
+bool comparador_prioridad(void* a, void* b);
+void reordenar_proceso_en_ready(t_proceso* proceso);
 
 /* ===== CPU ===== */
 void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch);

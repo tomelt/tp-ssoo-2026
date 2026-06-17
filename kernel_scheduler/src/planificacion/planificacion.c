@@ -121,11 +121,30 @@ char *estado_a_string(t_estado_proceso estado)
     }
 }
 
-void cambiar_prioridad(t_proceso *proceso)
+void cambiar_prioridad(t_proceso *proceso, uint32_t nueva_prioridad)
 {
-    // TODO para CMN
+    uint32_t anterior = proceso->prioridad;
+    proceso->prioridad = nueva_prioridad;
+
+    log_info(loggerScheduler,
+        "## %d Cambio de prioridad: %d - %d",
+        proceso->pcb.pid, anterior, nueva_prioridad);
 }
 
+void reordenar_proceso_en_ready(t_proceso* proceso) {
+    
+    if (algoritmo_actual != CMN) return;
+    
+    monitor_list_remove_element(monitor_ready, proceso);
+   
+    monitor_list_add_sorted(monitor_ready, proceso, comparador_prioridad);
+}    
+
+bool comparador_prioridad(void* a, void* b) {
+    t_proceso* pa = (t_proceso*) a;
+    t_proceso* pb = (t_proceso*) b;
+    return pa->prioridad < pb->prioridad;
+}
 
 t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){ 
 
@@ -138,6 +157,7 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
     proceso->pcb.pc = 0;
     proceso->pcb.estado = NEW;
     proceso->prioridad = prioridad;
+    proceso->prioridad_original = prioridad;
     proceso->path_instrucciones = strdup(path_instrucciones);
 
     proceso->tiempo_sleep_io = 0;
@@ -399,6 +419,16 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
         t_proceso* proceso = cpu->proceso_actual;
 
         queue_push(m->cola_esperando, proceso);
+
+        if (proceso->prioridad < m->duenio->prioridad) {
+
+            cambiar_prioridad(m->duenio, proceso->prioridad);
+
+            if (m->duenio->pcb.estado == READY) {
+                reordenar_proceso_en_ready(m->duenio);
+            }
+        }
+
         pthread_mutex_unlock(&m->mutex);
 
         // Sacar de la CPU antes de cambiar estado
@@ -432,6 +462,11 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
 
     log_info(loggerScheduler, "## (%d) Libera el Mutex %s",
              cpu->proceso_actual->pcb.pid, nombre);
+
+    t_proceso* liberador = cpu->proceso_actual;
+    if (liberador->prioridad != liberador->prioridad_original) {
+        cambiar_prioridad(liberador, liberador->prioridad_original);
+    }
 
     if (queue_is_empty(m->cola_esperando)) {
         // Nadie esperaba: mutex queda libre

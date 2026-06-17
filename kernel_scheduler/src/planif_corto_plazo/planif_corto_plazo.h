@@ -10,7 +10,8 @@
 
 typedef enum{
     FIFO,
-    RR
+    RR,
+    CMN
 }t_algoritmo_planif;
 
 extern t_algoritmo_planif algoritmo_actual;
