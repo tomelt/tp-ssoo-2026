@@ -44,6 +44,9 @@ typedef enum {
     FIN_PROCESO,
     CPU_FIN_QUANTUM,
 
+    //SCHEDULER -> MEMORY
+    FINALIZAR_PROCESO,
+
     //IO
     IO_SLEEP,
     IO_STDIN,

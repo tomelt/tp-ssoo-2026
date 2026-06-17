@@ -81,3 +81,18 @@ bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t ta
     pthread_mutex_unlock(&mutex_memoria);
     return ok;
 }
+
+void pedir_fin_proceso_a_memory(uint32_t pid) {
+
+    pthread_mutex_lock(&mutex_memoria);
+    t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO); 
+    
+    adherir_buffer(paquete, sizeof(uint32_t));
+    buffer_agregar_uint32(paquete->buffer, pid);
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    if (respuesta != NULL) eliminar_paquete(respuesta);
+
+    pthread_mutex_unlock(&mutex_memoria);
+}

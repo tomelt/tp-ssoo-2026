@@ -64,6 +64,8 @@ void mover_a_exit(t_proceso* proceso) {
 
     cambiar_estado(proceso, EXIT);
 
+    pedir_fin_proceso_a_memory(proceso->pcb.pid); 
+
     monitor_list_add(monitor_exit, proceso);
 
     // Acá lógica de liberar memoria y destruir el PCB
