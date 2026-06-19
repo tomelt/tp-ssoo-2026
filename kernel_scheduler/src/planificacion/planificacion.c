@@ -9,6 +9,9 @@ t_io* io_sleep;
 t_io* io_stdin;
 t_io* io_stdout;
 
+// contiene una lista de colas READY, una por prioridad, NO PROCESOS
+t_list* colas_ready_cmn = NULL; 
+
 t_monitor_queue* monitor_new = NULL;
 t_monitor_list* monitor_ready = NULL;
 t_monitor_list* monitor_bloq = NULL;
@@ -40,8 +43,6 @@ pthread_t hilo_planif_largo_plazo;
 
 
 //-------------------------------------------------------------------//
-
-
 void iniciar_estruct_planif()
 {
     monitor_new = monitor_queue_create();
@@ -50,7 +51,7 @@ void iniciar_estruct_planif()
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
     monitor_mutexes = monitor_list_create();
-
+    colas_ready_cmn = NULL; // se crea solo si el algoritmo es CMN
     io_sleep = NULL;
     io_stdin = NULL;
     io_stdout = NULL;
@@ -123,7 +124,6 @@ char *estado_a_string(t_estado_proceso estado)
 
 void cambiar_prioridad(t_proceso *proceso)
 {
-    // TODO para CMN
 }
 
 
@@ -148,23 +148,48 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
 
 
 
-void cargar_algoritmo_planificacion(){ // LEE EL ALGORITMO Y EL QUANTUM DEL CONFIG
+void cargar_algoritmo_planificacion(){
 
     if (strcmp(valoresScheduler.planaficationAlgorithm, "FIFO") == 0){
         algoritmo_actual = FIFO;
+
     }else if (strcmp(valoresScheduler.planaficationAlgorithm, "RR") == 0){
         algoritmo_actual = RR;
+        quantum_ms = valoresScheduler.rrQuantum;
+
+        log_info(loggerScheduler,
+        "Algoritmo de planificación: %s - Quantum: %u ms",
+        valoresScheduler.planaficationAlgorithm,
+        quantum_ms);
+
+    }else if (strcmp(valoresScheduler.planaficationAlgorithm, "CMN") == 0){ 
+        algoritmo_actual = CMN;
+
+        quantum_ms = valoresScheduler.rrQuantum;
+
+        algoritmos_colas_cmn = valoresScheduler.queuesAlgorithms; // Array de config
+        cantidad_colas_cmn = 0;
+
+        while(algoritmos_colas_cmn[cantidad_colas_cmn] != NULL){
+            cantidad_colas_cmn++;
+        }
+        desalojo_entre_colas_cmn = strcmp(valoresScheduler.queuePreemption, "TRUE") == 0; 
+
+        /*
+        una cola por prioridad
+        colas_ready_cmn[0] = cola prioridad 0
+        colas_ready_cmn[1] = cola prioridad 1
+         */
+        colas_ready_cmn = list_create();
+
+        for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
+            list_add(colas_ready_cmn, monitor_queue_create());
+        }
+
     }else{
         log_error(loggerScheduler,"error al cargar el algoritmo de planificacion. Algoritmo no valido");
         exit(EXIT_FAILURE);
     }
-
-    quantum_ms = valoresScheduler.rrQuantum;
-
-    log_info(loggerScheduler, 
-    "## Algoritmo de planificación: %s - Quantum: %u ms",
-    valoresScheduler.planaficationAlgorithm,
-    quantum_ms);
 }
 
 
@@ -291,6 +316,10 @@ t_cpu* crear_cpu(uint32_t id_cpu) {
     cpu->fd_dispatch = -1;
     cpu->fd_interrupt = -1;
     cpu->proceso_actual = NULL;
+
+    cpu->desalojo_por_prioridad = false; 
+    cpu->pid_desalojante = 0; 
+    cpu->prioridad_desalojante = 0; 
 
     pthread_mutex_init(&cpu->mutex, NULL);
 
