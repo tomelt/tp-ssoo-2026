@@ -26,7 +26,9 @@ extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
-//extern t_monitor_list* monitor_ios;
+
+// GUARDA LAS COLAS Y CADA COLA GUARDA EL PROCESO
+extern t_list* colas_ready_cmn; // lista de t_monitor_queue*, una por prioridad CMN
 
 
 /* ===== SEMAFOROS ===== */
@@ -34,9 +36,11 @@ extern sem_t sem_procesos_en_new;
 extern sem_t sem_procesos_en_ready;
 extern sem_t sem_cpu_disponible;
 
+
 /* ===== HILOS PLANIFICADORES ===== */
 extern pthread_t hilo_planif_corto_plazo;
 extern pthread_t hilo_planif_largo_plazo;
+
 
 /* ===== ESTADOS ===== */
 typedef enum
@@ -48,6 +52,7 @@ typedef enum
     EXIT,
     CANTIDAD_ESTADOS
 } t_estado_proceso;
+
 
 /* ===== PCB & PROCESO ===== */
 typedef struct
@@ -68,42 +73,26 @@ typedef struct
     uint32_t direccion_logica_io;   // para STDIN y STDOUT.
     uint32_t tamanio_io;            // para STDIN y STDOUT.
 } t_proceso;
+
+/* ===== IO ===== */
 typedef struct
 {
-    char* tipo; // SLEEP STDIN STDOUT
+    char* tipo;
     int fd;
     bool ocupada;
     t_proceso* proceso_actual;
     t_queue* cola_bloqueados; 
     pthread_mutex_t mutex;
-
 } t_io;
 
-// IOs
+
+/* ===== IO GLOBALES ===== */
 extern t_io* io_sleep;
 extern t_io* io_stdin;
 extern t_io* io_stdout;
 
-/* ===== MONITORES ===== */
-extern t_monitor_queue* monitor_new;
-extern t_monitor_list*  monitor_ready;
-extern t_monitor_list*  monitor_bloq;
-extern t_monitor_list*  monitor_exit;
-extern t_monitor_list*  monitor_cpus;
-//extern t_monitor_list* monitor_ios;
 
-
-/* ===== SEMAFOROS ===== */
-extern sem_t sem_procesos_en_new;
-extern sem_t sem_procesos_en_ready;
-extern sem_t sem_cpu_disponible;
-
-/* ===== HILOS PLANIFICADORES ===== */
-extern pthread_t hilo_planif_corto_plazo;
-extern pthread_t hilo_planif_largo_plazo;
-
-
-/* ===== CPU & IO ===== */
+/* ===== CPU ===== */
 typedef struct
 {
     int fd_dispatch;  // socket por donde le mandamos procesos a ejecutar
@@ -112,12 +101,14 @@ typedef struct
     t_proceso *proceso_actual; // NULL si la CPU está libre
     pthread_mutex_t mutex;
     bool conectada;
+
+
+    bool desalojo_por_prioridad; // indica si la interrupción fue por CMN
+    uint32_t pid_desalojante; // PID que causa el desalojo
+    uint32_t prioridad_desalojante; // prioridad del PID que causa el desalojo
 } t_cpu;
 
-/* ===== IO GLOBALES ===== */
-extern t_io* io_sleep;
-extern t_io* io_stdin;
-extern t_io* io_stdout; 
+
 
 // Administrar bloqueo y mutex
 typedef struct {
@@ -133,6 +124,8 @@ t_mutex_so* buscar_mutex_por_nombre(char* nombre);
 void        mutex_create(char* nombre, t_cpu* cpu);
 void        mutex_lock  (char* nombre, t_cpu* cpu);
 void        mutex_unlock(char* nombre, t_cpu* cpu);
+
+
 
 /* ===== INICIALIZACION ===== */
 void iniciar_estruct_planif();

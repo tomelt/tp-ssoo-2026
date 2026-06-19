@@ -3,6 +3,10 @@
 t_algoritmo_planif algoritmo_actual;
 uint32_t quantum_ms;
 
+char** algoritmos_colas_cmn = NULL; // QUEUES_ALGORITHMS
+uint32_t cantidad_colas_cmn = 0; // cantidad de elementos de QUEUES_ALGORITHMS
+bool desalojo_entre_colas_cmn = false; // TRUE/FALSE de QUEUE_PREEMPTION
+
 void iniciar_planif_corto_plazo(){
     pthread_create(&hilo_planif_corto_plazo, NULL, hilo_fn_corto_plazo,NULL);
     pthread_detach(hilo_planif_corto_plazo);
@@ -61,6 +65,15 @@ void mover_a_exec(t_proceso* proceso, t_cpu* cpu){
     case RR:
         iniciar_timer_quantum(cpu); 
         break;
+
+    case CMN:
+        //Si la cola usa RR se activa quantum
+        //Si usa FIFO no se activa timer
+        if(proceso->prioridad < cantidad_colas_cmn &&
+           strcmp(algoritmos_colas_cmn[proceso->prioridad], "RR") == 0){
+            iniciar_timer_quantum(cpu);
+        }
+        break;
     
     default:
         break;
@@ -83,21 +96,39 @@ void* hilo_timer_quantum(void* arg) {
     t_proceso* proceso_del_quantum = cpu->proceso_actual;
     //bool sigue_ocupada = cpu->proceso_actual != NULL;
     pthread_mutex_unlock(&cpu->mutex);
+
     usleep(quantum_ms * 1000); 
+
     pthread_mutex_lock(&cpu->mutex);
-    if (cpu->proceso_actual != NULL && cpu->proceso_actual == proceso_del_quantum) {
+    bool debe_interrumpir =
+        cpu->proceso_actual != NULL &&
+        cpu->proceso_actual == proceso_del_quantum;
+    pthread_mutex_unlock(&cpu->mutex);
+
+    if (debe_interrumpir) {
         enviar_interrupcion_fin_quantum(cpu);
     }
-    pthread_mutex_unlock(&cpu->mutex);
 
     return NULL;
 }
 
-void desalojar_por_fin_de_quantum(t_cpu* cpu){  //cuando cpu confirma FIN DE QUANTUM
+void desalojar_proceso_cpu(t_cpu* cpu){  //cuando cpu confirma FIN DE QUANTUM o PRIORIDAAD
 
     pthread_mutex_lock(&cpu->mutex);
     t_proceso* proceso = cpu->proceso_actual;
+
+
+    bool fue_desalojo_por_prioridad = cpu->desalojo_por_prioridad;
+    uint32_t pid_desalojante = cpu->pid_desalojante;
+    uint32_t prioridad_desalojante = cpu->prioridad_desalojante; 
+
+
     cpu->proceso_actual = NULL; // la cpu deja de ejecutar ese proceso
+
+    cpu->desalojo_por_prioridad = false; 
+    cpu->pid_desalojante = 0; 
+    cpu->prioridad_desalojante = 0; 
+
     pthread_mutex_unlock(&cpu->mutex);
 
     if (proceso == NULL) {
@@ -105,24 +136,50 @@ void desalojar_por_fin_de_quantum(t_cpu* cpu){  //cuando cpu confirma FIN DE QUA
         return;
     }
 
-
-    log_info(loggerScheduler, 
+    if(fue_desalojo_por_prioridad){
+        log_info(loggerScheduler,
+            "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d",
+            proceso->pcb.pid,
+            proceso->prioridad,
+            pid_desalojante,
+            prioridad_desalojante);
+    }else
+    {
+        log_info(loggerScheduler, 
             "## (%d) - Desalojado por fin de quantum", 
             proceso->pcb.pid);
-
+    }
 
     mover_a_ready(proceso);
     sem_post(&sem_cpu_disponible);
-    
-
 }
 
+
 t_proceso* sacar_de_ready(){
-    if (monitor_list_is_empty(monitor_ready)) {
+    switch (algoritmo_actual){
+    case FIFO:
+    case RR:
+        if (monitor_list_is_empty(monitor_ready)) {
+            return NULL;
+        }
+        return monitor_list_remove(monitor_ready, 0);
+
+    case CMN: 
+        // se recorre desde prioridad 0 hasta la última
+        // la primera cola no vacia contiene el proximo proceso a ejecutar
+        for(uint32_t prioridad = 0; prioridad < cantidad_colas_cmn; prioridad++){
+            t_monitor_queue* cola = list_get(colas_ready_cmn, prioridad);
+
+            if(!monitor_queue_is_empty(cola)){
+                return monitor_queue_pop(cola);
+            }
+        }
+
+        return NULL;
+
+    default:
         return NULL;
     }
-    return monitor_list_remove(monitor_ready, 0);
-    
 }
 
 t_cpu* obtener_cpu_libre() {

@@ -1,4 +1,5 @@
 #include "atenderCliente.h"
+#include "../planif_largo_plazo/planif_largo_plazo.h" 
 #include <unistd.h>
 
 void* hilo_atender_cliente(void* arg) {
@@ -39,6 +40,7 @@ void atenderClienteScheduler(int socket, t_log* logger) {
                 confirmarHandshake(socket);
                 break;
 
+            case CPU_DESALOJO_PRIORIDAD:
             case CPU_FIN_QUANTUM:
             case SLEEP_OP:
             case STDIN_OP:
@@ -53,6 +55,12 @@ void atenderClienteScheduler(int socket, t_log* logger) {
             case IO_FIN:
                 paquete_io(paquete, socket, logger);
                 break;
+
+                
+            // BSOD
+            case MEMORIA_CORRUPTA: 
+                finalizar_todos_los_procesos_por_bsod(); 
+                break; 
 
             default:
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
@@ -109,7 +117,21 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             }
             pthread_mutex_unlock(&cpu->mutex);
 
-            desalojar_por_fin_de_quantum(cpu);
+            desalojar_proceso_cpu(cpu);
+            break;
+        }
+
+        case CPU_DESALOJO_PRIORIDAD: { 
+            uint32_t pid = buffer_leer_uint32(paquete->buffer);
+            uint32_t pc = buffer_leer_uint32(paquete->buffer);
+
+            pthread_mutex_lock(&cpu->mutex);
+            if (cpu->proceso_actual != NULL && cpu->proceso_actual->pcb.pid == pid) {
+                cpu->proceso_actual->pcb.pc = pc;
+            }
+            pthread_mutex_unlock(&cpu->mutex);
+
+            desalojar_proceso_cpu(cpu); 
             break;
         }
 
