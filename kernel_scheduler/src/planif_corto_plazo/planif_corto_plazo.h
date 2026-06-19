@@ -40,7 +40,7 @@ void iniciar_timer_quantum(t_cpu* cpu);
 // Hilo usado como timer
 void* hilo_timer_quantum(void* arg);
 
-void desalojar_por_fin_de_quantum(t_cpu* cpu);
+void desalojar_proceso_cpu(t_cpu* cpu); // sirve para quantum o prioridad
 void enviar_interrupcion_fin_quantum(t_cpu* cpu);
 
 #endif

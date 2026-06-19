@@ -96,9 +96,16 @@ void* hilo_timer_quantum(void* arg) {
     t_proceso* proceso_del_quantum = cpu->proceso_actual;
     //bool sigue_ocupada = cpu->proceso_actual != NULL;
     pthread_mutex_unlock(&cpu->mutex);
+
     usleep(quantum_ms * 1000); 
 
-    if (cpu->proceso_actual != NULL && cpu->proceso_actual == proceso_del_quantum) {
+    pthread_mutex_lock(&cpu->mutex);
+    bool debe_interrumpir =
+        cpu->proceso_actual != NULL &&
+        cpu->proceso_actual == proceso_del_quantum;
+    pthread_mutex_unlock(&cpu->mutex);
+
+    if (debe_interrumpir) {
         enviar_interrupcion_fin_quantum(cpu);
     }
 
