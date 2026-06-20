@@ -132,20 +132,34 @@ void cambiar_prioridad(t_proceso *proceso, uint32_t nueva_prioridad)
         proceso->pcb.pid, anterior, nueva_prioridad);
 }
 
-void reordenar_proceso_en_ready(t_proceso* proceso) {
+void reordenar_proceso_en_ready(t_proceso* proceso, uint32_t prioridad_anterior) {
     
     if (algoritmo_actual != CMN) return;
 
-    monitor_list_remove_element(monitor_ready, proceso);
-   
-    monitor_list_add_sorted(monitor_ready, proceso, comparador_prioridad);
-}    
+    t_monitor_queue* cola_vieja = list_get(colas_ready_cmn, prioridad_anterior);
 
-bool comparador_prioridad(void* a, void* b) {
-    t_proceso* pa = (t_proceso*) a;
-    t_proceso* pb = (t_proceso*) b;
-    return pa->prioridad < pb->prioridad;
-}
+    pthread_mutex_lock(&cola_vieja->mutex);
+
+    t_queue* nueva_q = queue_create();
+    while (!queue_is_empty(cola_vieja->queue)) {
+        void* elem = queue_pop(cola_vieja->queue);
+        if (elem != proceso){
+            queue_push(nueva_q, elem);
+        }
+    }
+    
+    while (!queue_is_empty(nueva_q)) {
+        queue_push(cola_vieja->queue, queue_pop(nueva_q));
+    }
+    queue_destroy(nueva_q);
+
+    pthread_mutex_unlock(&cola_vieja->mutex);
+
+    // Insertar en la cola de la nueva prioridad (ya actualizada en proceso->prioridad)
+    t_monitor_queue* cola_nueva = list_get(colas_ready_cmn, proceso->prioridad);
+    monitor_queue_push(cola_nueva, proceso);
+
+}    
 
 t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){ 
 
@@ -461,10 +475,11 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
 
         if (proceso->prioridad < m->duenio->prioridad) {
 
+            uint32_t prioridad_vieja = m->duenio->prioridad;
             cambiar_prioridad(m->duenio, proceso->prioridad);
 
             if (m->duenio->pcb.estado == READY) {
-                reordenar_proceso_en_ready(m->duenio);
+                reordenar_proceso_en_ready(m->duenio, prioridad_vieja);
             }
         }
 
@@ -516,6 +531,29 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
         // Hay alguien esperando: le damos el mutex
         t_proceso* siguiente = queue_pop(m->cola_esperando);
         m->duenio = siguiente;
+
+        if (!queue_is_empty(m->cola_esperando)) {
+            uint32_t mejor_prioridad = siguiente->prioridad_original;
+
+            // Vaciar la cola buscando la mejor prioridad y reconstruirla
+            t_queue* temp = queue_create();
+            while (!queue_is_empty(m->cola_esperando)) {
+                t_proceso* esperando = queue_pop(m->cola_esperando);
+                if (esperando->prioridad < mejor_prioridad) {
+                    mejor_prioridad = esperando->prioridad;
+                }
+                queue_push(temp, esperando);
+            }
+            while (!queue_is_empty(temp)) {
+                queue_push(m->cola_esperando, queue_pop(temp));
+            }
+            queue_destroy(temp);
+
+            if (mejor_prioridad < siguiente->prioridad_original) {
+                cambiar_prioridad(siguiente, mejor_prioridad);
+            }
+        }
+
         pthread_mutex_unlock(&m->mutex);
 
         // Sacarlo de bloqueados y mandarlo a ready
