@@ -17,5 +17,6 @@ char* obtener_instruccion(int, int);
 void guardar_instrucciones(int, t_list*);
 void manejar_crear_proceso(t_buffer*);
 void manejar_pedir_instruccion(int, t_buffer*);
+void eliminar_instrucciones(uint32_t);
 
 #endif

@@ -17,6 +17,7 @@ void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     t_paquete* resp = crear_paquete(PROCESO_CREADO_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 }
 
 void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer, t_log* logger) {
@@ -26,12 +27,13 @@ void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer, t_log* logge
 
     char* a_enviar = (instruccion == NULL) ? "EXIT" : instruccion;
 
-    log_info(logger,"## PID: %d - Obtener instrucción: %d - Instrucción: %s",pid,pc,instruccion);
+    log_info(logger,"## PID: %d - Obtener instrucción: %d - Instrucción: %s",pid,pc,a_enviar);
 
     t_paquete* resp = crear_paquete(RESPUESTA_INSTRUCCION);
     adherir_buffer(resp, sizeof(uint32_t) + strlen(a_enviar) + 1);
     buffer_agregar_string(resp->buffer, a_enviar);
     enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 }
 
 void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) {
@@ -57,6 +59,7 @@ void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) 
     buffer_agregar_uint32(resp->buffer, ctx->registros.si);
     buffer_agregar_uint32(resp->buffer, ctx->registros.di);
     enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 }
 
 void handle_actualizar_contexto(t_buffer* buffer) {
@@ -79,11 +82,12 @@ void handle_actualizar_contexto(t_buffer* buffer) {
 
 void handle_memoria_libre(int socket_cliente) {
     t_paquete* resp = crear_paquete(RESPUESTA_ESPACIO_LIBRE);
-    adherir_buffer(resp, sizeof(uint32_t));
-    buffer_agregar_uint32(resp->buffer, MEMORIA_LIBRE_FAKE);
+    buffer_agregar_uint32(resp->buffer, obtener_memoria_libre_total());
     enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
 }
 
+/*
 void handle_lectura_mock(int socket_cliente, t_buffer* buffer) {
     buffer_leer_uint32(buffer); // pid (no usado por ahora)
     buffer_leer_uint32(buffer); // direccion logica (no usada por ahora)
@@ -95,10 +99,97 @@ void handle_lectura_mock(int socket_cliente, t_buffer* buffer) {
         memset(resp->buffer->stream, 0, tamanio);
     }
     enviar_paquete(resp, socket_cliente);
-}
+}*/
 
 void handle_escritura_mock(int socket_cliente) {
     t_paquete* resp = crear_paquete(ESCRITURA_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
+}
+
+void handle_crear_segmento(t_buffer* buffer, int socket_cliente, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t id_segmento = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    t_resultado_segmento resultado = crear_segmento_memoria(pid, id_segmento, tamanio, logger);
+
+    t_opcode respuesta;
+
+    switch(resultado) {
+        case RESULTADO_SEGMENTO_OK:
+            respuesta = SEGMENTO_CREADO_OK;
+            break;
+        case RESULTADO_SEGMENTO_SIN_MEMORIA:
+            respuesta = SEGMENTO_SIN_MEMORIA;
+            break;
+        case RESULTADO_SEGMENTO_NECESITA_COMPACTACION:
+            respuesta = SEGMENTO_NECESITA_COMPACTACION;
+            break;
+        default:
+            respuesta = SEGMENTO_ERROR;
+            break;
+    }
+
+    t_paquete* resp = crear_paquete(respuesta);
+    adherir_buffer(resp, 0);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+}
+
+void handle_eliminar_segmento(t_buffer* buffer, int socket_cliente) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t id_segmento = buffer_leer_uint32(buffer);
+    bool ok = eliminar_segmento_memoria(pid, id_segmento);
+    t_paquete* resp = crear_paquete(ok ? SEGMENTO_ELIMINADO_OK : SEGMENTO_ERROR);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+}
+
+void handle_leer_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t direccion_fisica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    bool ok = leer_memoria_usuario(pid, direccion_fisica, tamanio, socket_cliente, logger);
+
+    if(!ok) {
+        t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        enviar_paquete(resp, socket_cliente);
+        eliminar_paquete(resp);
+    }
+}
+
+void handle_escribir_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t direccion_fisica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    void* datos = malloc(tamanio);
+    leer_de_buffer(buffer, datos, tamanio);
+
+    bool ok = escribir_memoria_usuario(pid, direccion_fisica, tamanio, datos, logger);
+
+    free(datos);
+
+    t_paquete* resp = crear_paquete(ok ? ESCRITURA_OK : ESCRITURA_ERROR);
+
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+}
+
+void handle_finalizar_proceso(t_buffer* buffer, int socket_cliente) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+
+    liberar_segmentos_de_proceso(pid);
+    eliminar_contexto(pid);
+    eliminar_instrucciones(pid);
+
+    t_paquete* resp = crear_paquete(PROCESO_FINALIZADO_OK);
+    enviar_paquete(resp, socket_cliente);
+    eliminar_paquete(resp);
+}
+
+void handle_cpus_desalojadas(t_log* logger) {
+    compactar_memoria(logger);
 }

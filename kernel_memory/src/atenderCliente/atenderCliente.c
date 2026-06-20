@@ -1,7 +1,4 @@
 #include "atenderCliente.h"
-#include <stdlib.h>
-#include <unistd.h>
-#include "../handlersMemoria/handlersMemoria.h"
 
 
 void* hilo_atender_cliente(void* arg) {
@@ -15,11 +12,16 @@ void* hilo_atender_cliente(void* arg) {
     return NULL;
 }
 
-void atenderClienteMemoria(int socket_cliente, t_log* logger) {
+void atenderClienteMemoria(int socket_cliente, t_log* logger){
     while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if(paquete == NULL) {
-            log_warning(logger, "No hay paquete");
+            if(es_socket_memory_stick(socket_cliente)) {
+                log_error(logger, "Memory Stick desconectado - Memoria corrupta");
+                notificar_memoria_corrupta();
+            }
+
+            log_warning(logger, "Cliente desconectado");
             close(socket_cliente);
             return;
         }
@@ -33,17 +35,24 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
             case KS_HANDSHAKE: {
                 log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d",socket_cliente);
                 confirmarHandshake(socket_cliente);
+                set_socket_kernel_scheduler(socket_cliente);
                 break;
             }
             case MS_HANDSHAKE: {
                 uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
-                log_info(logger, "## Memory Stick de %d bytes conectada", tamanio);
+                log_info(logger, "## Memory Stick de %d bytes Conectada", tamanio);
+                registrar_memory_stick(socket_cliente, tamanio);
+                notificar_nueva_memoria();
                 confirmarHandshake(socket_cliente);
                 break;
             }
             case CREAR_PROCESO: {
                 handle_crear_proceso(paquete->buffer, socket_cliente, logger);
                 log_info(logger, "## Proceso creado");
+                break;
+            }
+            case FINALIZAR_PROCESO: {
+                handle_finalizar_proceso(paquete->buffer, socket_cliente);
                 break;
             }
             case PEDIR_INSTRUCCION: {
@@ -63,11 +72,23 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
                 break;
             }
             case LEER_MEMORIA: {
-                handle_lectura_mock(socket_cliente, paquete->buffer);
+                handle_leer_memoria(socket_cliente, paquete->buffer, logger);
                 break;
             }
             case ESCRIBIR_MEMORIA: {
-                handle_escritura_mock(socket_cliente);
+                handle_escribir_memoria(socket_cliente, paquete->buffer, logger);
+                break;
+            }
+            case CREAR_SEGMENTO: {
+                handle_crear_segmento(paquete->buffer, socket_cliente, logger);
+                break;
+            }
+            case ELIMINAR_SEGMENTO: {
+                handle_eliminar_segmento(paquete->buffer, socket_cliente);
+                break;
+            }
+            case CPUS_DESALOJADAS: {
+                handle_cpus_desalojadas(logger);
                 break;
             }
             default: {

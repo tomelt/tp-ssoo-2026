@@ -5,8 +5,9 @@
 #include <utils/paquetes/paquetes.h>
 #include <atenderCliente/atenderCliente.h>
 #include <utils/hilos/hilos.h>
-#include <pthread.h>
+#include <pthread.h> 
 #include <instrucciones/instrucciones.h>
+#include <memoriaPrincipal/memoriaPrincipal.h>
 
 t_config* memoriaConfig = NULL;
 configValor valoresMemory;
@@ -25,6 +26,7 @@ int main(int argc, char* argv[]) {
 
     iniciar_contextos();
     iniciar_instrucciones();
+    iniciar_memoria_principal();
 
     int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 

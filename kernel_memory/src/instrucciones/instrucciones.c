@@ -73,3 +73,15 @@ void manejar_pedir_instruccion(int socket, t_buffer* buffer) {
     enviar_paquete(resp, socket);
     eliminar_paquete(resp);
 }
+
+void eliminar_instrucciones(uint32_t pid) {
+    char* key = string_itoa(pid);
+
+    t_list* instrucciones = dictionary_remove(instrucciones_por_pid, key);
+
+    free(key);
+
+    if(instrucciones != NULL) {
+        list_destroy_and_destroy_elements(instrucciones, free);
+    }
+}

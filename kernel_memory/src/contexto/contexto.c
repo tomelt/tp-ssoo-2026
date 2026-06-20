@@ -1,9 +1,11 @@
 #include "contexto.h"
 
 t_dictionary* contextos;
+t_list* lista_contextos;
 
 void iniciar_contextos() {
     contextos = dictionary_create();
+    lista_contextos = list_create();
 }
 
 void crear_contexto(uint32_t pid) {
@@ -22,6 +24,8 @@ void crear_contexto(uint32_t pid) {
     char* key = string_itoa(pid);
 
     dictionary_put(contextos, key, ctx);
+
+    list_add(lista_contextos, ctx);
 }
 
 // ------------------ OBTENER CONTEXTO ------------------
@@ -56,6 +60,7 @@ void eliminar_contexto(uint32_t pid) {
         ctx->tabla_segmentos->segmentos,
         free
     );
+    list_remove_element(lista_contextos, ctx);
     free(ctx->tabla_segmentos);
     free(ctx);
 }
@@ -75,4 +80,25 @@ void destruir_contextos() {
     }
 
     dictionary_destroy_and_destroy_elements(contextos, destruir_ctx);
+}
+
+void liberar_segmentos_de_proceso(uint32_t pid) {
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+
+    if(ctx == NULL) return;
+
+    for(int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* segmento = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        liberar_hueco(segmento->base, segmento->limite);
+    }
+
+    list_clean_and_destroy_elements(
+        ctx->tabla_segmentos->segmentos,
+        free
+    );
+}
+
+t_list* obtener_todos_los_contextos(void) {
+    return lista_contextos;
 }
