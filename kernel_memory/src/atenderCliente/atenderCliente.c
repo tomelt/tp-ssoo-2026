@@ -48,7 +48,6 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
             }
             case CREAR_PROCESO: {
                 handle_crear_proceso(paquete->buffer, socket_cliente, logger);
-                log_info(logger, "## Proceso creado");
                 break;
             }
             case FINALIZAR_PROCESO: {

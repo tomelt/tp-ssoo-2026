@@ -149,6 +149,7 @@ t_resultado_segmento crear_segmento_memoria(uint32_t pid, uint32_t id_segmento, 
 
     if(hueco == NULL) {
         pthread_mutex_unlock(&mutex_memoria);
+        solicitar_compactacion();
         return RESULTADO_SEGMENTO_NECESITA_COMPACTACION;
     }
 
@@ -412,14 +413,34 @@ void compactar_memoria(t_log* logger) {
     log_info(logger, "## Inicio de compactación");
 
     uint32_t base_actual = 0;
-
     t_list* todos = obtener_todos_los_contextos();
+
+    pthread_mutex_lock(&mutex_memoria);
 
     for(int i = 0; i < list_size(todos); i++) {
         t_contexto_ejecucion* ctx = list_get(todos, i);
 
         for(int j = 0; j < list_size(ctx->tabla_segmentos->segmentos); j++) {
             t_segmento* segmento = list_get(ctx->tabla_segmentos->segmentos, j);
+
+            if(segmento->base != base_actual) {
+                void* datos = malloc(segmento->limite);
+
+                bool leido = leer_bytes_memoria(segmento->base, segmento->limite, datos);
+                bool escrito = false;
+
+                if(leido) {
+                    escrito = escribir_bytes_memoria(base_actual, segmento->limite, datos);
+                }
+
+                free(datos);
+
+                if(!leido || !escrito) {
+                    pthread_mutex_unlock(&mutex_memoria);
+                    log_error(logger, "Error durante compactación");
+                    return;
+                }
+            }
 
             segmento->base = base_actual;
             base_actual += segmento->limite;
@@ -435,6 +456,8 @@ void compactar_memoria(t_log* logger) {
         list_add(huecos_libres, hueco);
     }
 
+    pthread_mutex_unlock(&mutex_memoria);
+
     usleep(valoresMemory.compactionDelay * 1000);
 
     log_info(logger, "## Fin de compactación");
@@ -445,4 +468,85 @@ void compactar_memoria(t_log* logger) {
         enviar_paquete(paquete, socket_kernel_scheduler);
         eliminar_paquete(paquete);
     }
+}
+
+bool leer_bytes_memoria(uint32_t direccion_fisica, uint32_t tamanio, void* destino) {
+    uint32_t bytes_restantes = tamanio;
+    uint32_t direccion_actual = direccion_fisica;
+    uint32_t offset_destino = 0;
+
+    while(bytes_restantes > 0) {
+        t_memory_stick* stick = buscar_stick_por_direccion(direccion_actual);
+
+        if(stick == NULL) return false;
+
+        uint32_t disponible = bytes_disponibles_en_stick(stick, direccion_actual);
+        uint32_t bytes_a_leer = bytes_restantes < disponible ? bytes_restantes : disponible;
+        uint32_t offset_stick = direccion_actual - stick->base;
+
+        t_paquete* pedido = crear_paquete(LEER_STICK);
+        adherir_buffer(pedido, sizeof(uint32_t) * 2);
+        buffer_agregar_uint32(pedido->buffer, offset_stick);
+        buffer_agregar_uint32(pedido->buffer, bytes_a_leer);
+
+        enviar_paquete(pedido, stick->socket);
+        eliminar_paquete(pedido);
+
+        t_paquete* respuesta = recibir_paquete(stick->socket);
+
+        if(respuesta == NULL || respuesta->opcode != LECTURA_STICK_OK) {
+            if(respuesta != NULL) eliminar_paquete(respuesta);
+            return false;
+        }
+
+        leer_de_buffer(respuesta->buffer, (char*)destino + offset_destino, bytes_a_leer);
+
+        eliminar_paquete(respuesta);
+
+        bytes_restantes -= bytes_a_leer;
+        direccion_actual += bytes_a_leer;
+        offset_destino += bytes_a_leer;
+    }
+
+    return true;
+}
+
+bool escribir_bytes_memoria(uint32_t direccion_fisica, uint32_t tamanio, void* origen) {
+    uint32_t bytes_restantes = tamanio;
+    uint32_t direccion_actual = direccion_fisica;
+    uint32_t offset_origen = 0;
+
+    while(bytes_restantes > 0) {
+        t_memory_stick* stick = buscar_stick_por_direccion(direccion_actual);
+
+        if(stick == NULL) return false;
+
+        uint32_t disponible = bytes_disponibles_en_stick(stick, direccion_actual);
+        uint32_t bytes_a_escribir = bytes_restantes < disponible ? bytes_restantes : disponible;
+        uint32_t offset_stick = direccion_actual - stick->base;
+
+        t_paquete* pedido = crear_paquete(ESCRIBIR_STICK);
+        adherir_buffer(pedido, sizeof(uint32_t) * 2 + bytes_a_escribir);
+        buffer_agregar_uint32(pedido->buffer, offset_stick);
+        buffer_agregar_uint32(pedido->buffer, bytes_a_escribir);
+        agregar_a_buffer(pedido->buffer, (char*)origen + offset_origen, bytes_a_escribir);
+
+        enviar_paquete(pedido, stick->socket);
+        eliminar_paquete(pedido);
+
+        t_paquete* respuesta = recibir_paquete(stick->socket);
+
+        if(respuesta == NULL || respuesta->opcode != ESCRITURA_STICK_OK) {
+            if(respuesta != NULL) eliminar_paquete(respuesta);
+            return false;
+        }
+
+        eliminar_paquete(respuesta);
+
+        bytes_restantes -= bytes_a_escribir;
+        direccion_actual += bytes_a_escribir;
+        offset_origen += bytes_a_escribir;
+    }
+
+    return true;
 }

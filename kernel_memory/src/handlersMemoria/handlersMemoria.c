@@ -82,6 +82,7 @@ void handle_actualizar_contexto(t_buffer* buffer) {
 
 void handle_memoria_libre(int socket_cliente) {
     t_paquete* resp = crear_paquete(RESPUESTA_ESPACIO_LIBRE);
+    adherir_buffer(resp, sizeof(uint32_t));
     buffer_agregar_uint32(resp->buffer, obtener_memoria_libre_total());
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
@@ -142,6 +143,7 @@ void handle_eliminar_segmento(t_buffer* buffer, int socket_cliente) {
     uint32_t id_segmento = buffer_leer_uint32(buffer);
     bool ok = eliminar_segmento_memoria(pid, id_segmento);
     t_paquete* resp = crear_paquete(ok ? SEGMENTO_ELIMINADO_OK : SEGMENTO_ERROR);
+    adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 }
@@ -186,6 +188,7 @@ void handle_finalizar_proceso(t_buffer* buffer, int socket_cliente) {
     eliminar_instrucciones(pid);
 
     t_paquete* resp = crear_paquete(PROCESO_FINALIZADO_OK);
+    adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
     eliminar_paquete(resp);
 }

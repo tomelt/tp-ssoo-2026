@@ -8,6 +8,7 @@
 #include <commons/collections/list.h>
 #include <commons/string.h>
 #include <commons/collections/dictionary.h>
+#include <memoriaPrincipal/memoriaPrincipal.h>
 
 typedef struct {
     uint32_t pc;        // Program Counter, indica la próxima instrucción a ejecuta 

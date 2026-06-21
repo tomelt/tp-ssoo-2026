@@ -51,5 +51,7 @@ bool es_socket_memory_stick(int);
 void notificar_memoria_corrupta(void);
 void solicitar_compactacion(void);
 void compactar_memoria(t_log* logger);
+bool leer_bytes_memoria(uint32_t direccion_fisica, uint32_t tamanio, void* destino);
+bool escribir_bytes_memoria(uint32_t direccion_fisica, uint32_t tamanio, void* origen);
 
 #endif

@@ -55,12 +55,12 @@ void eliminar_contexto(uint32_t pid) {
     char* key = string_itoa(pid);
     t_contexto_ejecucion* ctx = dictionary_remove(contextos, key);
     free(key);
-    if(ctx == NULL) return;
+    if(ctx == NULL) return;    
+    list_remove_element(lista_contextos, ctx);
     list_destroy_and_destroy_elements(
         ctx->tabla_segmentos->segmentos,
         free
     );
-    list_remove_element(lista_contextos, ctx);
     free(ctx->tabla_segmentos);
     free(ctx);
 }
