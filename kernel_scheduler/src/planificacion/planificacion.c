@@ -523,19 +523,16 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
     }
 
     if (queue_is_empty(m->cola_esperando)) {
-        // Nadie esperaba: mutex queda libre
         m->duenio = NULL;
         pthread_mutex_unlock(&m->mutex);
 
     } else {
-        // Hay alguien esperando: le damos el mutex
         t_proceso* siguiente = queue_pop(m->cola_esperando);
         m->duenio = siguiente;
 
         if (!queue_is_empty(m->cola_esperando)) {
             uint32_t mejor_prioridad = siguiente->prioridad_original;
 
-            // Vaciar la cola buscando la mejor prioridad y reconstruirla
             t_queue* temp = queue_create();
             while (!queue_is_empty(m->cola_esperando)) {
                 t_proceso* esperando = queue_pop(m->cola_esperando);
@@ -556,13 +553,15 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
 
         pthread_mutex_unlock(&m->mutex);
 
-        // Sacarlo de bloqueados y mandarlo a ready
         monitor_list_remove_element(monitor_bloq, siguiente);
-
         mover_a_ready(siguiente);
 
         log_info(loggerScheduler, "## (%d) Toma el Mutex %s ",
                  siguiente->pcb.pid, nombre);
     }
 
+    // NUEVO: avisarle a la CPU que liberó el mutex que puede seguir
+    t_paquete* respuesta = crear_paquete(MUTEX_OK);
+    adherir_buffer(respuesta, 0);
+    enviar_paquete(respuesta, cpu->fd_dispatch);
 }

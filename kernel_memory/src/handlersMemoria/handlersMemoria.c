@@ -17,7 +17,6 @@ void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     t_paquete* resp = crear_paquete(PROCESO_CREADO_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer, t_log* logger) {
@@ -33,7 +32,6 @@ void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer, t_log* logge
     adherir_buffer(resp, sizeof(uint32_t) + strlen(a_enviar) + 1);
     buffer_agregar_string(resp->buffer, a_enviar);
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) {
@@ -45,8 +43,12 @@ void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) 
         return;
     }
 
+    int cantidad_segmentos = list_size(ctx->tabla_segmentos->segmentos);
+    uint32_t tam_segmentos = cantidad_segmentos * 3 * sizeof(uint32_t);
+
     t_paquete* resp = crear_paquete(RESPUESTA_CONTEXTO);
-    adherir_buffer(resp, 32); // PC(4) + AX,BX,CX,DX(1 c/u) + EAX,EBX,ECX,EDX(4 c/u) + SI,DI(4 c/u)
+    adherir_buffer(resp, 32 + sizeof(uint32_t) + tam_segmentos);
+
     buffer_agregar_uint32(resp->buffer, ctx->registros.pc);
     buffer_agregar_uint8(resp->buffer, ctx->registros.ax);
     buffer_agregar_uint8(resp->buffer, ctx->registros.bx);
@@ -58,8 +60,16 @@ void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) 
     buffer_agregar_uint32(resp->buffer, ctx->registros.edx);
     buffer_agregar_uint32(resp->buffer, ctx->registros.si);
     buffer_agregar_uint32(resp->buffer, ctx->registros.di);
+
+    buffer_agregar_uint32(resp->buffer, (uint32_t) cantidad_segmentos);
+    for (int i = 0; i < cantidad_segmentos; i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+        buffer_agregar_uint32(resp->buffer, seg->id);
+        buffer_agregar_uint32(resp->buffer, seg->base);
+        buffer_agregar_uint32(resp->buffer, seg->limite);
+    }
+
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_actualizar_contexto(t_buffer* buffer) {
@@ -85,7 +95,6 @@ void handle_memoria_libre(int socket_cliente) {
     adherir_buffer(resp, sizeof(uint32_t));
     buffer_agregar_uint32(resp->buffer, obtener_memoria_libre_total());
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 /*
@@ -135,7 +144,6 @@ void handle_crear_segmento(t_buffer* buffer, int socket_cliente, t_log* logger) 
     t_paquete* resp = crear_paquete(respuesta);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_eliminar_segmento(t_buffer* buffer, int socket_cliente) {
@@ -145,7 +153,6 @@ void handle_eliminar_segmento(t_buffer* buffer, int socket_cliente) {
     t_paquete* resp = crear_paquete(ok ? SEGMENTO_ELIMINADO_OK : SEGMENTO_ERROR);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_leer_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
@@ -157,8 +164,8 @@ void handle_leer_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
 
     if(!ok) {
         t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        adherir_buffer(resp, 0);   // ← AGREGAR ESTO TAMBIÉN
         enviar_paquete(resp, socket_cliente);
-        eliminar_paquete(resp);
     }
 }
 
@@ -175,9 +182,8 @@ void handle_escribir_memoria(int socket_cliente, t_buffer* buffer, t_log* logger
     free(datos);
 
     t_paquete* resp = crear_paquete(ok ? ESCRITURA_OK : ESCRITURA_ERROR);
-
+    adherir_buffer(resp, 0);   // ← ESTO FALTABA
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_finalizar_proceso(t_buffer* buffer, int socket_cliente) {
@@ -190,7 +196,6 @@ void handle_finalizar_proceso(t_buffer* buffer, int socket_cliente) {
     t_paquete* resp = crear_paquete(PROCESO_FINALIZADO_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
-    eliminar_paquete(resp);
 }
 
 void handle_cpus_desalojadas(t_log* logger) {

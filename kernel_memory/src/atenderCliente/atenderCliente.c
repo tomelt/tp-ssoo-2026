@@ -44,7 +44,8 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                 registrar_memory_stick(socket_cliente, tamanio);
                 notificar_nueva_memoria();
                 confirmarHandshake(socket_cliente);
-                break;
+                eliminar_paquete(paquete);
+                return;
             }
             case CREAR_PROCESO: {
                 handle_crear_proceso(paquete->buffer, socket_cliente, logger);

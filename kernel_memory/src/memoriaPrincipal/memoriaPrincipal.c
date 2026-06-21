@@ -224,7 +224,7 @@ bool leer_memoria_usuario(uint32_t pid, uint32_t direccion_fisica, uint32_t tama
         pid, direccion_fisica, tamanio
     );
 
-    char* datos_finales = malloc(tamanio + 1);
+    char* datos_finales = malloc(tamanio);
 
     uint32_t bytes_restantes = tamanio;
     uint32_t direccion_actual = direccion_fisica;
@@ -243,12 +243,12 @@ bool leer_memoria_usuario(uint32_t pid, uint32_t direccion_fisica, uint32_t tama
         uint32_t offset_stick = direccion_actual - stick->base;
 
         t_paquete* pedido = crear_paquete(LEER_STICK);
+        adherir_buffer(pedido, sizeof(uint32_t) * 2);
 
         buffer_agregar_uint32(pedido->buffer, offset_stick);
         buffer_agregar_uint32(pedido->buffer, bytes_a_leer);
 
         enviar_paquete(pedido, stick->socket);
-        eliminar_paquete(pedido);
 
         t_paquete* respuesta = recibir_paquete(stick->socket);
 
@@ -258,8 +258,8 @@ bool leer_memoria_usuario(uint32_t pid, uint32_t direccion_fisica, uint32_t tama
             return false;
         }
 
-        uint32_t longitud = buffer_leer_uint32(respuesta->buffer);
-        char* datos = buffer_leer_string(respuesta->buffer, longitud);
+        char* datos = malloc(bytes_a_leer);
+        leer_de_buffer(respuesta->buffer, datos, bytes_a_leer);
 
         memcpy(datos_finales + offset_datos, datos, bytes_a_leer);
 
@@ -271,14 +271,13 @@ bool leer_memoria_usuario(uint32_t pid, uint32_t direccion_fisica, uint32_t tama
         offset_datos += bytes_a_leer;
     }
 
-    datos_finales[tamanio] = '\0';
-
     t_paquete* resp_cliente = crear_paquete(LECTURA_OK);
-    buffer_agregar_string(resp_cliente->buffer, datos_finales);
+    adherir_buffer(resp_cliente, sizeof(uint32_t) + tamanio);
+    buffer_agregar_uint32(resp_cliente->buffer, tamanio);
+    agregar_a_buffer(resp_cliente->buffer, datos_finales, tamanio);
 
     enviar_paquete(resp_cliente, socket_cliente);
 
-    eliminar_paquete(resp_cliente);
     free(datos_finales);
 
     return true;
@@ -306,13 +305,12 @@ bool escribir_memoria_usuario(uint32_t pid, uint32_t direccion_fisica, uint32_t 
         uint32_t offset_stick = direccion_actual - stick->base;
 
         t_paquete* pedido = crear_paquete(ESCRIBIR_STICK);
-
+        adherir_buffer(pedido, sizeof(uint32_t) * 2 + bytes_a_escribir);
         buffer_agregar_uint32(pedido->buffer, offset_stick);
         buffer_agregar_uint32(pedido->buffer, bytes_a_escribir);
         agregar_a_buffer(pedido->buffer, (char*)datos + offset_datos, bytes_a_escribir);
 
         enviar_paquete(pedido, stick->socket);
-        eliminar_paquete(pedido);
 
         t_paquete* respuesta = recibir_paquete(stick->socket);
 
@@ -490,7 +488,6 @@ bool leer_bytes_memoria(uint32_t direccion_fisica, uint32_t tamanio, void* desti
         buffer_agregar_uint32(pedido->buffer, bytes_a_leer);
 
         enviar_paquete(pedido, stick->socket);
-        eliminar_paquete(pedido);
 
         t_paquete* respuesta = recibir_paquete(stick->socket);
 
@@ -532,7 +529,6 @@ bool escribir_bytes_memoria(uint32_t direccion_fisica, uint32_t tamanio, void* o
         agregar_a_buffer(pedido->buffer, (char*)origen + offset_origen, bytes_a_escribir);
 
         enviar_paquete(pedido, stick->socket);
-        eliminar_paquete(pedido);
 
         t_paquete* respuesta = recibir_paquete(stick->socket);
 

@@ -45,7 +45,6 @@ int main(int argc, char* argv[]) {
     int socket_interrupt = iniciar_cliente(valoresCpu.ipScheduler, valoresCpu.puertoScheduler);
     mandarHandshakeCPU(socket_interrupt, CPU_INTERRUPT_HANDSHAKE, id_cpu);
     resultadoHandshake(socket_interrupt, "KERNEL SCHEDULER (interrupt)", loggerCpu);
-
     log_info(loggerCpu, "## Conectado a Kernel Scheduler");
 
     fcntl(socket_interrupt, F_SETFL, O_NONBLOCK);
@@ -61,10 +60,13 @@ int main(int argc, char* argv[]) {
         buffer_leer_uint32(dispatch->buffer); // PC del dispatch: no se usa, el contexto manda
         eliminar_paquete(dispatch);
 
-        t_registros registros;
-        pedir_contexto(socket_memoria, pid, &registros);
+        t_contexto_cpu contexto;
+        pedir_contexto(socket_memoria, pid, &contexto);
 
-        ejecutar_proceso(pid, &registros, socket_memoria, socket_dispatch, socket_interrupt, loggerCpu);
+        ejecutar_proceso(pid, &contexto, (uint32_t) valoresCpu.segmentMaxSize,
+                          socket_memoria, socket_dispatch, socket_interrupt, loggerCpu);
+
+        destruir_contexto_parcial(&contexto);
     }
 
     return 0;

@@ -1,11 +1,9 @@
 #ifndef CARGARCONFIG_CARGARCONFIG_H_
 #define CARGARCONFIG_CARGARCONFIG_H_
-
 #include <stdlib.h>
 #include <stdio.h>
 #include<commons/log.h>
 #include<commons/config.h>
-
 
 typedef struct 
 {
@@ -17,6 +15,7 @@ typedef struct
     char* puertoScheduler;
     char* ip_kernel_memory;
     char* puerto_kernel_memory;
+    int32_t segmentMaxSize;   // NUEVO
 } configValor;
 
 extern t_config* cpuConfig;
@@ -30,6 +29,6 @@ char* ipScheduler();
 char* puertoScheduler();
 char* ip_kernel_memory();
 char* puerto_kernel_memory();
+int32_t segmentMaxSize();   // NUEVO
 void copiarConfig();
-
 #endif
