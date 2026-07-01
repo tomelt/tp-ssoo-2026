@@ -15,6 +15,7 @@ t_list* colas_ready_cmn = NULL;
 t_monitor_queue* monitor_new = NULL;
 t_monitor_list* monitor_ready = NULL;
 t_monitor_list* monitor_bloq = NULL;
+t_monitor_list* monitor_susp_ready = NULL;
 t_monitor_list* monitor_exit = NULL;
 t_monitor_list* monitor_cpus = NULL;
 
@@ -48,6 +49,7 @@ void iniciar_estruct_planif()
     monitor_new = monitor_queue_create();
     monitor_ready = monitor_list_create();
     monitor_bloq = monitor_list_create();
+    monitor_susp_ready = monitor_list_create();
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
     monitor_mutexes = monitor_list_create();
@@ -73,6 +75,7 @@ void liberar_memoria_planif()
 
     monitor_list_destroy(monitor_ready);
     monitor_list_destroy(monitor_bloq);
+    monitor_list_destroy(monitor_susp_ready);
     monitor_list_destroy(monitor_exit);
     
     monitor_list_destroy(monitor_cpus);
@@ -115,6 +118,10 @@ char *estado_a_string(t_estado_proceso estado)
         return "EXEC";
     case BLOCK:
         return "BLOCK";
+    case SUSP_BLOCK:
+        return "SUSP_BLOCK";
+    case SUSP_READY:
+        return "SUSP_READY";
     case EXIT:
         return "EXIT";
     default:

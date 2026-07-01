@@ -24,6 +24,7 @@ extern t_log *loggerScheduler;
 extern t_monitor_queue* monitor_new;
 extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
+extern t_monitor_list* monitor_susp_ready;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
 
@@ -49,6 +50,8 @@ typedef enum
     READY,
     EXEC,
     BLOCK,
+    SUSP_BLOCK,
+    SUSP_READY,
     EXIT,
     CANTIDAD_ESTADOS
 } t_estado_proceso;

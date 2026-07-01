@@ -4,6 +4,7 @@ void bloquear_proceso_por_io(t_proceso* proceso)
 {
     cambiar_estado(proceso, BLOCK);
     monitor_list_add(monitor_bloq, proceso);
+    iniciar_timer_suspension(proceso);
 }
 
 
@@ -85,6 +86,10 @@ void finalizar_io(t_io* io, t_paquete* paquete){
     t_proceso* proceso = io->proceso_actual;
     pthread_mutex_unlock(&io->mutex);
 
+    if (proceso == NULL) {
+        log_error(loggerScheduler, "Finalizó IO pero no hay proceso actual");
+        return;
+    }
 
     if (strcmp(io->tipo, "STDIN") == 0) {
         uint32_t tamanio_datos = buffer_leer_uint32(paquete->buffer);
@@ -97,9 +102,17 @@ void finalizar_io(t_io* io, t_paquete* paquete){
     list_remove_element(monitor_bloq->list, proceso);
     pthread_mutex_unlock(&monitor_bloq->mutex);
 
-    mover_a_ready(proceso);
+    if (proceso->pcb.estado == BLOCK) {
+        mover_a_ready(proceso);
+        log_info(loggerScheduler, "## (%d) finalizó IO y pasa a READY", proceso->pcb.pid);
+    }
+    else if (proceso->pcb.estado == SUSP_BLOCK) {
+        cambiar_estado(proceso, SUSP_READY);
+        monitor_list_add(monitor_susp_ready, proceso);
+        log_info(loggerScheduler, "## (%d) finalizó IO y pasa a SUSP_READY", proceso->pcb.pid);
+        intentar_desuspender_procesos();
+    }
 
-    log_info(loggerScheduler, "## (%d) finalizó IO y pasa a READY", proceso->pcb.pid);
     pthread_mutex_lock(&io->mutex);
 
     io->proceso_actual = NULL;
