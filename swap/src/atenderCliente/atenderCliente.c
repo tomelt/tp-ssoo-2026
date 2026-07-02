@@ -12,12 +12,12 @@ void atenderKernelMemory(int socket_cliente, t_log* logger) {
 
         switch (paquete->opcode) {
             case ESCRIBIR_STICK: {
-                handle_escribir_swap(socket_cliente, paquete->buffer, logger);
+                handle_escribir_stick(socket_cliente, paquete->buffer, logger);
                 break;
             }
 
             case LEER_STICK: {
-                handle_leer_swap(socket_cliente, paquete->buffer, logger);
+                handle_leer_stick(socket_cliente, paquete->buffer, logger);
                 break;
             }
 

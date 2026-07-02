@@ -5,8 +5,11 @@
 #include <utils/paquetes/paquetes.h>
 #include <atenderCliente/atenderCliente.h>
 #include <utils/hilos/hilos.h>
-#include <pthread.h>
 #include <instrucciones/instrucciones.h>
+#include <segmentacion/segmentacion.h>
+#include <administracion/administracion.h>
+#include <pthread.h>
+
 
 t_config* memoriaConfig = NULL;
 configValor valoresMemory;
@@ -25,6 +28,8 @@ int main(int argc, char* argv[]) {
 
     iniciar_contextos();
     iniciar_instrucciones();
+    iniciar_estructuras_administracion();
+    iniciar_segmentacion();
 
     int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 

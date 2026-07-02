@@ -45,5 +45,6 @@ t_contexto_ejecucion* obtener_contexto(uint32_t);
 void actualizar_contexto(t_contexto_ejecucion*);
 void eliminar_contexto(uint32_t);
 void destruir_contextos();
+t_list* obtener_todos_los_contextos();
 
 #endif

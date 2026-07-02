@@ -76,3 +76,7 @@ void destruir_contextos() {
 
     dictionary_destroy_and_destroy_elements(contextos, destruir_ctx);
 }
+
+t_list* obtener_todos_los_contextos() {
+    return dictionary_elements(contextos);
+}

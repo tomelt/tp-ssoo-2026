@@ -12,10 +12,6 @@ t_config* swapConfig=NULL;
 
 configValor valoresSwap;
 
-uint32_t memoryDelay;
-
-
-
 int main(int argc,char* argv[]){
 
     if(argc<2){

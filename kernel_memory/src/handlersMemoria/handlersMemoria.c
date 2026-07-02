@@ -5,14 +5,17 @@
 void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t longitud = buffer_leer_uint32(buffer);
-    char* path = buffer_leer_string(buffer, longitud);
+    char* path_relativo = buffer_leer_string(buffer, longitud);
+
+    char* path_absoluto = string_from_format("%s/%s", valoresMemory.sctriptsBasePath, path_relativo);
 
     crear_contexto(pid);
-    crear_proceso(pid, path);
+    crear_proceso(pid, path_absoluto);
     
     log_info(logger, "## PID: %d - Proceso Creado", pid);
     
-    free(path);
+    free(path_relativo);
+    free(path_absoluto);
 
     t_paquete* resp = crear_paquete(PROCESO_CREADO_OK);
     adherir_buffer(resp, 0);
@@ -84,21 +87,165 @@ void handle_memoria_libre(int socket_cliente) {
     enviar_paquete(resp, socket_cliente);
 }
 
-void handle_lectura_mock(int socket_cliente, t_buffer* buffer) {
-    buffer_leer_uint32(buffer); // pid (no usado por ahora)
-    buffer_leer_uint32(buffer); // direccion logica (no usada por ahora)
+void handle_lectura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t dir_fisica = buffer_leer_uint32(buffer);
     uint32_t tamanio = buffer_leer_uint32(buffer);
 
-    t_paquete* resp = crear_paquete(LECTURA_OK);
-    adherir_buffer(resp, tamanio);
-    if (tamanio > 0) {
-        memset(resp->buffer->stream, 0, tamanio);
+    void* datos_leidos = malloc(tamanio);
+    bool ok = rw_fisica(dir_fisica, tamanio, datos_leidos, false, logger);
+
+    if (ok) {
+        log_info(logger, "## PID: %d Lectura Dir. Física: %d Tamaño: %d", pid, dir_fisica, tamanio);
+        t_paquete* resp = crear_paquete(LECTURA_OK);
+        adherir_buffer(resp, tamanio);
+        agregar_a_buffer(resp->buffer, datos_leidos, tamanio);
+        enviar_paquete(resp, socket_cliente);
     }
+    free(datos_leidos);
+}
+
+void handle_escritura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t dir_fisica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+    
+    void* datos_a_escribir = malloc(tamanio);
+    leer_de_buffer(buffer, datos_a_escribir, tamanio);
+
+    bool ok = rw_fisica(dir_fisica, tamanio, datos_a_escribir, true, logger);
+
+    if (ok) {
+        log_info(logger, "## PID: %d Escritura Dir. Física: %d Tamaño: %d", pid, dir_fisica, tamanio);
+        t_paquete* resp = crear_paquete(ESCRITURA_OK);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+    free(datos_a_escribir);
+}
+
+void handle_crear_segmento(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t id_segmento = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+    if (!ctx) return; 
+
+    t_hueco* hueco = buscar_hueco(tamanio);
+
+    if (hueco != NULL) {
+        t_segmento* nuevo_seg = malloc(sizeof(t_segmento));
+        nuevo_seg->id = id_segmento;
+        nuevo_seg->base = hueco->base;
+        nuevo_seg->limite = hueco->base + tamanio;
+        
+        list_add(ctx->tabla_segmentos->segmentos, nuevo_seg);
+        
+        log_info(logger, "## PID: %d Segmento Creado %d Tamaño: %d", pid, id_segmento, tamanio);
+
+        hueco->base += tamanio;
+        if (hueco->base == hueco->limite) {
+            list_remove_element(huecos_libres, hueco);
+            free(hueco);
+        }
+
+        t_paquete* resp = crear_paquete(SEGMENTO_CREADO_OK);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+
+    } else {
+        if (espacio_libre_total() >= tamanio) {
+            log_info(logger, "## Fragmentación detectada. Solicitando Compactación al Scheduler");
+            t_paquete* resp = crear_paquete(SEGMENTO_NECESITA_COMPACTACION);
+            adherir_buffer(resp, 0);
+            enviar_paquete(resp, socket_cliente);
+        } else {
+            log_warning(logger, "## PID: %d - Out of Memory al intentar crear segmento %d", pid, id_segmento);
+            t_paquete* resp = crear_paquete(SEGMENTO_SIN_MEMORIA);
+            adherir_buffer(resp, 0);
+            enviar_paquete(resp, socket_cliente);
+        }
+    }
+}
+
+void handle_eliminar_segmento(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t id_segmento = buffer_leer_uint32(buffer);
+
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+    
+    bool por_id(void* elemento) {
+        return ((t_segmento*)elemento)->id == id_segmento;
+    }
+    
+    t_segmento* seg = list_remove_by_condition(ctx->tabla_segmentos->segmentos, por_id);
+    
+    if (seg != NULL) {
+        agregar_hueco_libre(seg->base, seg->limite);
+        log_info(logger, "## PID: %d - Segmento %d Eliminado (Base: %d, Límite: %d)", pid, id_segmento, seg->base, seg->limite);
+        free(seg);
+        
+        t_paquete* resp = crear_paquete(SEGMENTO_ELIMINADO_OK);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    } else {
+        log_error(logger, "## PID: %d - Error: Intentó eliminar segmento %d que no existe", pid, id_segmento);
+    }
+}
+
+void handle_suspender_proceso(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    
+    suspender_proceso(pid, logger);
+    log_info(logger, "## Proceso PID: %d Suspendido", pid);
+    
+    t_paquete* resp = crear_paquete(PROCESO_SUSPENDIDO_OK);
+    adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
 }
 
-void handle_escritura_mock(int socket_cliente) {
-    t_paquete* resp = crear_paquete(ESCRITURA_OK);
+void handle_des_suspender_proceso(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    
+    bool ok = des_suspender_proceso(pid, logger);
+    
+    t_paquete* resp;
+    if (ok) {
+        log_info(logger, "## Proceso PID: %d Des-suspendido", pid);
+        resp = crear_paquete(PROCESO_DES_SUSPENDIDO_OK);
+    } else {
+        log_info(logger, "## Proceso PID: %d no se pudo des-suspender por fragmentación. Requiere compactar.", pid);
+        resp = crear_paquete(ERROR_DES_SUSPENSION_COMPACTAR);
+    }
+    
+    adherir_buffer(resp, 0);
+    enviar_paquete(resp, socket_cliente);
+}
+
+void handle_finalizar_proceso(int socket_cliente, t_buffer* buffer, t_log* logger) {
+    uint32_t pid = buffer_leer_uint32(buffer);
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+
+    if (ctx != NULL) {
+        for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+            t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+            if (seg->limite > seg->base) {
+                agregar_hueco_libre(seg->base, seg->limite);
+            }
+        }
+        
+        eliminar_contexto(pid);
+        
+        char* key = string_itoa(pid);
+        t_list* instrs = dictionary_remove(instrucciones_por_pid, key);
+        if(instrs) list_destroy_and_destroy_elements(instrs, free);
+        free(key);
+
+        log_info(logger, "## PID: %d - Proceso Finalizado. Estructuras y memoria liberadas.", pid);
+    }
+    
+    t_paquete* resp = crear_paquete(PROCESO_FINALIZADO_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
 }
