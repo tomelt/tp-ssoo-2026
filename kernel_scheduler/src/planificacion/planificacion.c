@@ -9,6 +9,9 @@ t_io* io_sleep;
 t_io* io_stdin;
 t_io* io_stdout;
 
+// contiene una lista de colas READY, una por prioridad, NO PROCESOS
+t_list* colas_ready_cmn = NULL; 
+
 t_monitor_queue* monitor_new = NULL;
 t_monitor_list* monitor_ready = NULL;
 t_monitor_list* monitor_bloq = NULL;
@@ -40,8 +43,6 @@ pthread_t hilo_planif_largo_plazo;
 
 
 //-------------------------------------------------------------------//
-
-
 void iniciar_estruct_planif()
 {
     monitor_new = monitor_queue_create();
@@ -50,7 +51,7 @@ void iniciar_estruct_planif()
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
     monitor_mutexes = monitor_list_create();
-
+    colas_ready_cmn = NULL; // se crea solo si el algoritmo es CMN
     io_sleep = NULL;
     io_stdin = NULL;
     io_stdout = NULL;
@@ -121,11 +122,44 @@ char *estado_a_string(t_estado_proceso estado)
     }
 }
 
-void cambiar_prioridad(t_proceso *proceso)
+void cambiar_prioridad(t_proceso *proceso, uint32_t nueva_prioridad)
 {
-    // TODO para CMN
+    uint32_t anterior = proceso->prioridad;
+    proceso->prioridad = nueva_prioridad;
+
+    log_info(loggerScheduler,
+        "## %d Cambio de prioridad: %d - %d",
+        proceso->pcb.pid, anterior, nueva_prioridad);
 }
 
+void reordenar_proceso_en_ready(t_proceso* proceso, uint32_t prioridad_anterior) {
+    
+    if (algoritmo_actual != CMN) return;
+
+    t_monitor_queue* cola_vieja = list_get(colas_ready_cmn, prioridad_anterior);
+
+    pthread_mutex_lock(&cola_vieja->mutex);
+
+    t_queue* nueva_q = queue_create();
+    while (!queue_is_empty(cola_vieja->queue)) {
+        void* elem = queue_pop(cola_vieja->queue);
+        if (elem != proceso){
+            queue_push(nueva_q, elem);
+        }
+    }
+    
+    while (!queue_is_empty(nueva_q)) {
+        queue_push(cola_vieja->queue, queue_pop(nueva_q));
+    }
+    queue_destroy(nueva_q);
+
+    pthread_mutex_unlock(&cola_vieja->mutex);
+
+    // Insertar en la cola de la nueva prioridad (ya actualizada en proceso->prioridad)
+    t_monitor_queue* cola_nueva = list_get(colas_ready_cmn, proceso->prioridad);
+    monitor_queue_push(cola_nueva, proceso);
+
+}    
 
 t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){ 
 
@@ -138,6 +172,7 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
     proceso->pcb.pc = 0;
     proceso->pcb.estado = NEW;
     proceso->prioridad = prioridad;
+    proceso->prioridad_original = prioridad;
     proceso->path_instrucciones = strdup(path_instrucciones);
 
     proceso->tiempo_sleep_io = 0;
@@ -148,23 +183,48 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
 
 
 
-void cargar_algoritmo_planificacion(){ // LEE EL ALGORITMO Y EL QUANTUM DEL CONFIG
+void cargar_algoritmo_planificacion(){
 
     if (strcmp(valoresScheduler.planaficationAlgorithm, "FIFO") == 0){
         algoritmo_actual = FIFO;
+
     }else if (strcmp(valoresScheduler.planaficationAlgorithm, "RR") == 0){
         algoritmo_actual = RR;
+        quantum_ms = valoresScheduler.rrQuantum;
+
+        log_info(loggerScheduler,
+        "Algoritmo de planificación: %s - Quantum: %u ms",
+        valoresScheduler.planaficationAlgorithm,
+        quantum_ms);
+
+    }else if (strcmp(valoresScheduler.planaficationAlgorithm, "CMN") == 0){ 
+        algoritmo_actual = CMN;
+
+        quantum_ms = valoresScheduler.rrQuantum;
+
+        algoritmos_colas_cmn = valoresScheduler.queuesAlgorithms; // Array de config
+        cantidad_colas_cmn = 0;
+
+        while(algoritmos_colas_cmn[cantidad_colas_cmn] != NULL){
+            cantidad_colas_cmn++;
+        }
+        desalojo_entre_colas_cmn = strcmp(valoresScheduler.queuePreemption, "TRUE") == 0; 
+
+        /*
+        una cola por prioridad
+        colas_ready_cmn[0] = cola prioridad 0
+        colas_ready_cmn[1] = cola prioridad 1
+         */
+        colas_ready_cmn = list_create();
+
+        for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
+            list_add(colas_ready_cmn, monitor_queue_create());
+        }
+
     }else{
         log_error(loggerScheduler,"error al cargar el algoritmo de planificacion. Algoritmo no valido");
         exit(EXIT_FAILURE);
     }
-
-    quantum_ms = valoresScheduler.rrQuantum;
-
-    log_info(loggerScheduler, 
-    "## Algoritmo de planificación: %s - Quantum: %u ms",
-    valoresScheduler.planaficationAlgorithm,
-    quantum_ms);
 }
 
 
@@ -256,9 +316,12 @@ void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch)
     if(cpu == NULL){
         cpu = crear_cpu(id_cpu);
     }
+
     pthread_mutex_lock(&cpu->mutex);
     cpu->fd_dispatch = socket_dispatch;
-    if (cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1 && cpu->proceso_actual == NULL) {
+
+    if (cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1 && !cpu->conectada) {
+        cpu->conectada = true;
         sem_post(&sem_cpu_disponible);
         log_info(loggerScheduler, "## CPU %d Conectada", id_cpu);
     }
@@ -275,8 +338,9 @@ void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt) {
     pthread_mutex_lock(&cpu->mutex);
     cpu->fd_interrupt = socket_interrupt;
 
-    if (cpu->fd_interrupt != -1 && cpu->fd_dispatch != -1 && cpu->proceso_actual == NULL) {
+    if (cpu->fd_interrupt != -1 && cpu->fd_dispatch != -1 && !cpu->conectada) {
 
+        cpu->conectada = true;
         sem_post(&sem_cpu_disponible);
         log_info(loggerScheduler, "## CPU %u Conectada", id_cpu);
     }
@@ -291,6 +355,11 @@ t_cpu* crear_cpu(uint32_t id_cpu) {
     cpu->fd_dispatch = -1;
     cpu->fd_interrupt = -1;
     cpu->proceso_actual = NULL;
+    cpu->conectada = false;
+
+    cpu->desalojo_por_prioridad = false; 
+    cpu->pid_desalojante = 0; 
+    cpu->prioridad_desalojante = 0; 
 
     pthread_mutex_init(&cpu->mutex, NULL);
 
@@ -352,24 +421,28 @@ t_mutex_so* buscar_mutex_por_nombre(char* nombre) {
     return encontrado;
 }
 
-void mutex_create(char* nombre) {
+void mutex_create(char* nombre, t_cpu* cpu) {
     // Si ya existe no lo recreamos
     if (buscar_mutex_por_nombre(nombre) != NULL) {
         log_warning(loggerScheduler, "MUTEX_CREATE: '%s' ya existe", nombre);
-        return;
+    } else{ 
+
+        t_mutex_so* m = malloc(sizeof(t_mutex_so));
+
+        m->nombre = strdup(nombre);
+        m->duenio = NULL;
+        m->cola_esperando = queue_create();
+
+        pthread_mutex_init(&m->mutex, NULL);
+
+        monitor_list_add(monitor_mutexes, m);
+
+        log_info(loggerScheduler, "## Mutex '%s' creado", nombre);
     }
 
-    t_mutex_so* m = malloc(sizeof(t_mutex_so));
-
-    m->nombre = strdup(nombre);
-    m->duenio = NULL;
-    m->cola_esperando = queue_create();
-
-    pthread_mutex_init(&m->mutex, NULL);
-
-    monitor_list_add(monitor_mutexes, m);
-
-    log_info(loggerScheduler, "## Mutex '%s' creado", nombre);
+    t_paquete* respuesta = crear_paquete(MUTEX_OK);
+    adherir_buffer(respuesta, 0);
+    enviar_paquete(respuesta, cpu->fd_dispatch);
 }
 
 void mutex_lock(char* nombre, t_cpu* cpu) {
@@ -399,6 +472,17 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
         t_proceso* proceso = cpu->proceso_actual;
 
         queue_push(m->cola_esperando, proceso);
+
+        if (proceso->prioridad < m->duenio->prioridad) {
+
+            uint32_t prioridad_vieja = m->duenio->prioridad;
+            cambiar_prioridad(m->duenio, proceso->prioridad);
+
+            if (m->duenio->pcb.estado == READY) {
+                reordenar_proceso_en_ready(m->duenio, prioridad_vieja);
+            }
+        }
+
         pthread_mutex_unlock(&m->mutex);
 
         // Sacar de la CPU antes de cambiar estado
@@ -433,24 +517,51 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
     log_info(loggerScheduler, "## (%d) Libera el Mutex %s",
              cpu->proceso_actual->pcb.pid, nombre);
 
+    t_proceso* liberador = cpu->proceso_actual;
+    if (liberador->prioridad != liberador->prioridad_original) {
+        cambiar_prioridad(liberador, liberador->prioridad_original);
+    }
+
     if (queue_is_empty(m->cola_esperando)) {
-        // Nadie esperaba: mutex queda libre
         m->duenio = NULL;
         pthread_mutex_unlock(&m->mutex);
 
     } else {
-        // Hay alguien esperando: le damos el mutex
         t_proceso* siguiente = queue_pop(m->cola_esperando);
         m->duenio = siguiente;
+
+        if (!queue_is_empty(m->cola_esperando)) {
+            uint32_t mejor_prioridad = siguiente->prioridad_original;
+
+            t_queue* temp = queue_create();
+            while (!queue_is_empty(m->cola_esperando)) {
+                t_proceso* esperando = queue_pop(m->cola_esperando);
+                if (esperando->prioridad < mejor_prioridad) {
+                    mejor_prioridad = esperando->prioridad;
+                }
+                queue_push(temp, esperando);
+            }
+            while (!queue_is_empty(temp)) {
+                queue_push(m->cola_esperando, queue_pop(temp));
+            }
+            queue_destroy(temp);
+
+            if (mejor_prioridad < siguiente->prioridad_original) {
+                cambiar_prioridad(siguiente, mejor_prioridad);
+            }
+        }
+
         pthread_mutex_unlock(&m->mutex);
 
-        // Sacarlo de bloqueados y mandarlo a ready
         monitor_list_remove_element(monitor_bloq, siguiente);
-
         mover_a_ready(siguiente);
 
         log_info(loggerScheduler, "## (%d) Toma el Mutex %s ",
                  siguiente->pcb.pid, nombre);
     }
 
+    // NUEVO: avisarle a la CPU que liberó el mutex que puede seguir
+    t_paquete* respuesta = crear_paquete(MUTEX_OK);
+    adherir_buffer(respuesta, 0);
+    enviar_paquete(respuesta, cpu->fd_dispatch);
 }

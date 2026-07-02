@@ -27,10 +27,8 @@ static bool valor_registro(t_registros* r, char* nombre, uint32_t* valor)
 {
     uint8_t* r8 = registro_8(r, nombre);
     if (r8 != NULL) { *valor = *r8; return true; }
-
     uint32_t* r32 = registro_32(r, nombre);
     if (r32 != NULL) { *valor = *r32; return true; }
-
     return false;
 }
 
@@ -38,10 +36,8 @@ static void ejecutar_set(t_instruccion* instr, t_registros* r, t_log* logger)
 {
     uint8_t* d8 = registro_8(r, instr->arg1);
     if (d8 != NULL) { *d8 = (uint8_t) atoi(instr->arg2); return; }
-
     uint32_t* d32 = registro_32(r, instr->arg1);
     if (d32 != NULL) { *d32 = (uint32_t) atoi(instr->arg2); return; }
-
     log_warning(logger, "SET: registro desconocido %s", instr->arg1);
 }
 
@@ -49,10 +45,8 @@ static void ejecutar_sum(t_instruccion* instr, t_registros* r, t_log* logger)
 {
     uint8_t *d8 = registro_8(r, instr->arg1), *o8 = registro_8(r, instr->arg2);
     if (d8 != NULL && o8 != NULL) { *d8 = *d8 + *o8; return; }
-
     uint32_t *d32 = registro_32(r, instr->arg1), *o32 = registro_32(r, instr->arg2);
     if (d32 != NULL && o32 != NULL) { *d32 = *d32 + *o32; return; }
-
     log_warning(logger, "SUM: registros invalidos %s %s", instr->arg1, instr->arg2);
 }
 
@@ -60,14 +54,156 @@ static void ejecutar_sub(t_instruccion* instr, t_registros* r, t_log* logger)
 {
     uint8_t *d8 = registro_8(r, instr->arg1), *o8 = registro_8(r, instr->arg2);
     if (d8 != NULL && o8 != NULL) { *d8 = *d8 - *o8; return; }
-
     uint32_t *d32 = registro_32(r, instr->arg1), *o32 = registro_32(r, instr->arg2);
     if (d32 != NULL && o32 != NULL) { *d32 = *d32 - *o32; return; }
-
     log_warning(logger, "SUB: registros invalidos %s %s", instr->arg1, instr->arg2);
 }
 
-t_resultado_execute ejecutar_instruccion(t_instruccion* instr, t_registros* registros, uint32_t pid, t_log* logger)
+// ---- helpers para hablar con Kernel Memory (LEER_MEMORIA / ESCRIBIR_MEMORIA) ----
+
+static bool leer_memoria_fisica(int socket_memoria, uint32_t pid, uint32_t dir_fisica,
+                                 uint32_t tamanio, void* destino, t_log* logger)
+{
+    t_paquete* paquete = crear_paquete(LEER_MEMORIA);
+    adherir_buffer(paquete, sizeof(uint32_t) * 3);
+    buffer_agregar_uint32(paquete->buffer, pid);
+    buffer_agregar_uint32(paquete->buffer, dir_fisica);
+    buffer_agregar_uint32(paquete->buffer, tamanio);
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    if (respuesta == NULL || respuesta->opcode != LECTURA_OK) {
+        log_error(logger, "Error al leer memoria fisica %u", dir_fisica);
+        if (respuesta != NULL) eliminar_paquete(respuesta);
+        return false;
+    }
+
+    uint32_t longitud = buffer_leer_uint32(respuesta->buffer);
+    leer_de_buffer(respuesta->buffer, destino, longitud);
+    eliminar_paquete(respuesta);
+    return true;
+}
+
+static bool escribir_memoria_fisica(int socket_memoria, uint32_t pid, uint32_t dir_fisica,
+                                     uint32_t tamanio, void* origen, t_log* logger)
+{
+    t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+    adherir_buffer(paquete, sizeof(uint32_t) * 3 + tamanio);
+    buffer_agregar_uint32(paquete->buffer, pid);
+    buffer_agregar_uint32(paquete->buffer, dir_fisica);
+    buffer_agregar_uint32(paquete->buffer, tamanio);
+    agregar_a_buffer(paquete->buffer, origen, tamanio);
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    if (respuesta == NULL || respuesta->opcode != ESCRITURA_OK) {
+        log_error(logger, "Error al escribir memoria fisica %u", dir_fisica);
+        if (respuesta != NULL) eliminar_paquete(respuesta);
+        return false;
+    }
+    eliminar_paquete(respuesta);
+    return true;
+}
+
+// ---- MOV_IN / MOV_OUT / COPY_MEM ----
+
+static t_resultado_execute ejecutar_mov_in(t_instruccion* instr, t_registros* r,
+                                            t_tabla_segmentos* tabla, uint32_t tam_max_segmento,
+                                            uint32_t pid, int socket_memoria, t_log* logger)
+{
+    uint32_t dir_fisica;
+    uint32_t tamanio_acceso = 4; // registros de datos son 32 bits (EAX/EBX/ECX/EDX)
+
+    if (traducir_direccion(r->si, tamanio_acceso, tabla, tam_max_segmento, &dir_fisica) == TRADUCCION_SEG_FAULT) {
+        return SEG_FAULT;
+    }
+
+    uint32_t valor = 0;
+    if (!leer_memoria_fisica(socket_memoria, pid, dir_fisica, tamanio_acceso, &valor, logger)) {
+        return SEG_FAULT;
+    }
+
+    log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
+
+    uint32_t* destino = registro_32(r, instr->arg1);
+    if (destino != NULL) { *destino = valor; }
+    else {
+        uint8_t* destino8 = registro_8(r, instr->arg1);
+        if (destino8 != NULL) *destino8 = (uint8_t) valor;
+    }
+
+    return SIGUIENTE_NORMAL;
+}
+
+static t_resultado_execute ejecutar_mov_out(t_instruccion* instr, t_registros* r,
+                                             t_tabla_segmentos* tabla, uint32_t tam_max_segmento,
+                                             uint32_t pid, int socket_memoria, t_log* logger)
+{
+    uint32_t dir_fisica;
+    uint32_t tamanio_acceso = 4;
+
+    if (traducir_direccion(r->di, tamanio_acceso, tabla, tam_max_segmento, &dir_fisica) == TRADUCCION_SEG_FAULT) {
+        return SEG_FAULT;
+    }
+
+    uint32_t valor = 0;
+    if (!valor_registro(r, instr->arg1, &valor)) {
+        log_warning(logger, "MOV_OUT: registro desconocido %s", instr->arg1);
+        return SIGUIENTE_NORMAL;
+    }
+
+    if (!escribir_memoria_fisica(socket_memoria, pid, dir_fisica, tamanio_acceso, &valor, logger)) {
+        return SEG_FAULT;
+    }
+
+    log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
+
+    return SIGUIENTE_NORMAL;
+}
+
+static t_resultado_execute ejecutar_copy_mem(t_instruccion* instr, t_registros* r,
+                                              t_tabla_segmentos* tabla, uint32_t tam_max_segmento,
+                                              uint32_t pid, int socket_memoria, t_log* logger)
+{
+    uint32_t tamanio = 0;
+    if (!valor_registro(r, instr->arg1, &tamanio)) {
+        log_warning(logger, "COPY_MEM: registro de tamaño desconocido %s", instr->arg1);
+        return SIGUIENTE_NORMAL;
+    }
+
+    uint32_t dir_fisica_origen, dir_fisica_destino;
+
+    if (traducir_direccion(r->si, tamanio, tabla, tam_max_segmento, &dir_fisica_origen) == TRADUCCION_SEG_FAULT) {
+        return SEG_FAULT;
+    }
+    if (traducir_direccion(r->di, tamanio, tabla, tam_max_segmento, &dir_fisica_destino) == TRADUCCION_SEG_FAULT) {
+        return SEG_FAULT;
+    }
+
+    void* buffer_temporal = malloc(tamanio);
+
+    bool ok_lectura = leer_memoria_fisica(socket_memoria, pid, dir_fisica_origen, tamanio, buffer_temporal, logger);
+    if (!ok_lectura) {
+        free(buffer_temporal);
+        return SEG_FAULT;
+    }
+
+    bool ok_escritura = escribir_memoria_fisica(socket_memoria, pid, dir_fisica_destino, tamanio, buffer_temporal, logger);
+    free(buffer_temporal);
+
+    if (!ok_escritura) {
+        return SEG_FAULT;
+    }
+
+    log_info(logger, "PID: %u - COPY_MEM - Origen: %u - Destino: %u - Tamaño: %u",
+        pid, dir_fisica_origen, dir_fisica_destino, tamanio);
+
+    return SIGUIENTE_NORMAL;
+}
+
+t_resultado_execute ejecutar_instruccion(t_instruccion* instr, t_registros* registros,
+                                          t_tabla_segmentos* tabla_segmentos, uint32_t tam_max_segmento,
+                                          uint32_t pid, int socket_memoria, int socket_dispatch, t_log* logger)
 {
     switch (instr->tipo) {
 
@@ -96,22 +232,26 @@ t_resultado_execute ejecutar_instruccion(t_instruccion* instr, t_registros* regi
             return SIGUIENTE_NORMAL;
         }
 
+        case OP_MOV_IN:
+            return ejecutar_mov_in(instr, registros, tabla_segmentos, tam_max_segmento, pid, socket_memoria, logger);
+
+        case OP_MOV_OUT:
+            return ejecutar_mov_out(instr, registros, tabla_segmentos, tam_max_segmento, pid, socket_memoria, logger);
+
+        case OP_COPY_MEM:
+            return ejecutar_copy_mem(instr, registros, tabla_segmentos, tam_max_segmento, pid, socket_memoria, logger);
+
         case OP_EXIT:
         case OP_SLEEP:
         case OP_STDIN:
         case OP_STDOUT:
-            return ES_SYSCALL;
-        case OP_INIT_PROC:
         case OP_MEM_ALLOC:
         case OP_MEM_FREE:
         case OP_MUTEX_CREATE:
         case OP_MUTEX_LOCK:
         case OP_MUTEX_UNLOCK:
-        case OP_MOV_IN:
-        case OP_MOV_OUT:
-        case OP_COPY_MEM:
-            log_warning(logger, "## PID: %u - %s: pendiente de implementar (etapa siguiente)", pid, instr->nombre);
-            return SIGUIENTE_NORMAL;
+        case OP_INIT_PROC:
+            return ES_SYSCALL;
 
         default:
             log_warning(logger, "## PID: %u - Instruccion desconocida: %s", pid, instr->nombre);

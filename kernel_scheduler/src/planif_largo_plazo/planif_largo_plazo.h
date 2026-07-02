@@ -3,7 +3,7 @@
 #include "../planificacion/planificacion.h"
 #include "../memory_kernel/memory_kernel.h"
 
-/*Se encargará de ingresar Procesos de NEW a READY. Dado que los Procesos
+/*Se encargará de ingresar Procesos de NEW -> READY. Dado que los Procesos
  inician sin memoria asignada, este pasaje se podrá realizar sin ninguna limitación. 
 */
 
@@ -18,5 +18,8 @@ void mover_new_a_ready(t_proceso *proceso);// le dice al memory que cree el proc
 t_proceso *sacar_de_new();
 void mover_a_exit(t_proceso* proceso);
 
+
+void mover_a_exit_con_motivo(t_proceso* proceso, char* motivo); // permite EXIT con motivo BSOD
+void finalizar_todos_los_procesos_por_bsod(); // BSOD por corrupcion de memoria
 
 #endif

@@ -1,4 +1,5 @@
 #include "atenderCliente.h"
+#include "../planif_largo_plazo/planif_largo_plazo.h" 
 #include <unistd.h>
 
 void* hilo_atender_cliente(void* arg) {
@@ -39,11 +40,16 @@ void atenderClienteScheduler(int socket, t_log* logger) {
                 confirmarHandshake(socket);
                 break;
 
+            case CPU_DESALOJO_PRIORIDAD:
             case CPU_FIN_QUANTUM:
             case SLEEP_OP:
             case STDIN_OP:
             case STDOUT_OP:
             case FIN_PROCESO:
+            case SEG_FAULT_OP:
+            case MEM_ALLOC_OP:    // NUEVO
+            case MEM_FREE_OP:     // NUEVO
+            case INIT_PROC_OP:
             case MUTEX_CREATE_OP:
             case MUTEX_LOCK_OP:
             case MUTEX_UNLOCK_OP:
@@ -53,6 +59,12 @@ void atenderClienteScheduler(int socket, t_log* logger) {
             case IO_FIN:
                 paquete_io(paquete, socket, logger);
                 break;
+
+                
+            // BSOD
+            case MEMORIA_CORRUPTA: 
+                finalizar_todos_los_procesos_por_bsod(); 
+                break; 
 
             default:
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
@@ -109,7 +121,21 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             }
             pthread_mutex_unlock(&cpu->mutex);
 
-            desalojar_por_fin_de_quantum(cpu);
+            desalojar_proceso_cpu(cpu);
+            break;
+        }
+
+        case CPU_DESALOJO_PRIORIDAD: { 
+            uint32_t pid = buffer_leer_uint32(paquete->buffer);
+            uint32_t pc = buffer_leer_uint32(paquete->buffer);
+
+            pthread_mutex_lock(&cpu->mutex);
+            if (cpu->proceso_actual != NULL && cpu->proceso_actual->pcb.pid == pid) {
+                cpu->proceso_actual->pcb.pc = pc;
+            }
+            pthread_mutex_unlock(&cpu->mutex);
+
+            desalojar_proceso_cpu(cpu); 
             break;
         }
 
@@ -188,12 +214,95 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
+                log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso->pcb.pid);
                 mover_a_exit(proceso);
             }
 
             sem_post(&sem_cpu_disponible);
             break;
         }
+
+        //Nuevo
+        case MEM_ALLOC_OP: {
+            uint32_t id_segmento = buffer_leer_uint32(paquete->buffer);
+            uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
+
+            uint32_t pid;
+            pthread_mutex_lock(&cpu->mutex);
+            pid = cpu->proceso_actual->pcb.pid;
+            pthread_mutex_unlock(&cpu->mutex);
+
+            log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC", pid);
+
+            bool ok = enviar_crear_segmento_a_memory(pid, id_segmento, tamanio);
+
+            t_paquete* respuesta = crear_paquete(ok ? MEM_ALLOC_OK : MEM_ALLOC_ERROR);
+            adherir_buffer(respuesta, 0);
+            enviar_paquete(respuesta, cpu->fd_dispatch);
+            break;
+        }
+
+        case MEM_FREE_OP: {
+            uint32_t id_segmento = buffer_leer_uint32(paquete->buffer);
+
+            uint32_t pid;
+            pthread_mutex_lock(&cpu->mutex);
+            pid = cpu->proceso_actual->pcb.pid;
+            pthread_mutex_unlock(&cpu->mutex);
+
+            log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE", pid);
+
+            bool ok = enviar_eliminar_segmento_a_memory(pid, id_segmento);
+
+            t_paquete* respuesta = crear_paquete(ok ? MEM_ALLOC_OK : MEM_ALLOC_ERROR);
+            adherir_buffer(respuesta, 0);
+            enviar_paquete(respuesta, cpu->fd_dispatch);
+            break;
+        }
+
+        case SEG_FAULT_OP: {                              // NUEVO
+            uint32_t pid = buffer_leer_uint32(paquete->buffer);
+
+            pthread_mutex_lock(&cpu->mutex);
+            t_proceso* proceso = cpu->proceso_actual;
+            cpu->proceso_actual = NULL;
+            pthread_mutex_unlock(&cpu->mutex);
+
+            if (proceso != NULL) {
+                log_info(logger, "## (%d) - Solicitó syscall: SEG_FAULT", proceso->pcb.pid);
+                mover_a_exit_con_motivo(proceso, "SEGMENTATION_FAULT");
+            }
+
+            sem_post(&sem_cpu_disponible);
+            break;
+        }
+
+        case INIT_PROC_OP: {
+            uint32_t longitud = buffer_leer_uint32(paquete->buffer);
+            char* path = buffer_leer_string(paquete->buffer, longitud);
+            uint32_t prioridad = buffer_leer_uint32(paquete->buffer);
+
+            pthread_mutex_lock(&cpu->mutex);
+            t_proceso* proceso = cpu->proceso_actual;
+            cpu->proceso_actual = NULL;
+            pthread_mutex_unlock(&cpu->mutex);
+
+            if (proceso != NULL) {
+                log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", proceso->pcb.pid);
+            }
+
+            t_proceso* nuevo = crear_proceso(prioridad, path);
+            encolar_en_new(nuevo);
+            free(path);
+
+            if (proceso != NULL) {
+                mover_a_ready(proceso);
+            }
+
+            sem_post(&sem_cpu_disponible);
+            break;
+        }
+
 
         case MUTEX_CREATE_OP: {
             uint32_t tam = buffer_leer_uint32(paquete->buffer);
@@ -202,7 +311,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE",
                      cpu->proceso_actual->pcb.pid);
 
-            mutex_create(nombre);
+            mutex_create(nombre, cpu);
             free(nombre);
             break;
         }

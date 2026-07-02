@@ -1,6 +1,5 @@
 #include "cpu_kernel.h"
 
-// PROBLEMA: TODAVIA NO ESTAN DIFERENCIADOS DISPATCH Y INTERRUPT, POR AHORA SON EL MISMO SOCKET
 void enviar_dispatch_a_cpu(t_cpu* cpu, t_proceso* proceso) {
     //Scheduler envía a CPU el proceso que debe ejecutar.
     t_paquete* paquete = crear_paquete(DISPATCH_PROCESO);
@@ -17,7 +16,7 @@ void enviar_dispatch_a_cpu(t_cpu* cpu, t_proceso* proceso) {
 
 
 void enviar_interrupcion_fin_quantum(t_cpu* cpu) {
-    //cuando termina el quantum, Scheduler le avisa a CPU por interrupt.
+    //cuando termina el quantum, Scheduler le avisa a CPU por interrupt
 
     pthread_mutex_lock(&cpu->mutex);
     bool cpu_ocupada = cpu->proceso_actual != NULL;  
@@ -30,5 +29,21 @@ void enviar_interrupcion_fin_quantum(t_cpu* cpu) {
 
     t_paquete* paquete = crear_paquete(INTERRUPCION_FIN_QUANTUM);
     adherir_buffer(paquete, 0); 
+    enviar_paquete(paquete, fd_interrupt);
+}
+
+
+void enviar_interrupcion_por_prioridad(t_cpu* cpu) { 
+    pthread_mutex_lock(&cpu->mutex);
+    bool cpu_ocupada = cpu->proceso_actual != NULL;
+    int fd_interrupt = cpu->fd_interrupt;
+    pthread_mutex_unlock(&cpu->mutex);
+
+    if (!cpu_ocupada || fd_interrupt == -1) {
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(INTERRUPCION_PRIORIDAD);
+    adherir_buffer(paquete, 0);
     enviar_paquete(paquete, fd_interrupt);
 }

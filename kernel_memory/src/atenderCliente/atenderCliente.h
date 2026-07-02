@@ -5,7 +5,6 @@
 #include <utils/paquetes/paquetes.h>
 #include <utils/hilos/hilos.h>
 #include <handlersMemoria/handlersMemoria.h>
-#include <administracion/administracion.h>
 #include <stdlib.h>
 #include <unistd.h>
 

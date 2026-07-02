@@ -1,14 +1,18 @@
 #ifndef HANDLERS_MEMORIA_H
 #define HANDLERS_MEMORIA_H
+
 #include <commons/log.h>
 #include <contexto/contexto.h>
 #include <instrucciones/instrucciones.h>
 #include <utils/paquetes/paquetes.h>
 #include <segmentacion/segmentacion.h>
 #include <gestionSwap/gestionSwap.h>
+#include <ioFisica/ioFisica.h>
+#include <cargarConfig/cargarConfig.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <unistd.h>
 
 void handle_crear_proceso(t_buffer*, int, t_log*);
 void handle_pedir_instruccion(int, t_buffer*, t_log*);

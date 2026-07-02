@@ -1,7 +1,5 @@
 #include "handlersMemoria.h"
 
-#define MEMORIA_LIBRE_FAKE 4096
-
 void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t longitud = buffer_leer_uint32(buffer);
@@ -25,11 +23,14 @@ void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
 void handle_pedir_instruccion(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t pc = buffer_leer_uint32(buffer);
-    char* instruccion = obtener_instruccion(pid, pc);
 
+    // Retardo obligatorio
+    usleep(valoresMemory.instructionDelay * 1000);
+
+    char* instruccion = obtener_instruccion(pid, pc);
     char* a_enviar = (instruccion == NULL) ? "EXIT" : instruccion;
 
-    log_info(logger,"## PID: %d - Obtener instrucción: %d - Instrucción: %s",pid,pc,instruccion);
+    log_info(logger,"## PID: %d - Obtener instrucción: %d - Instrucción: %s", pid, pc, a_enviar);
 
     t_paquete* resp = crear_paquete(RESPUESTA_INSTRUCCION);
     adherir_buffer(resp, sizeof(uint32_t) + strlen(a_enviar) + 1);
@@ -46,8 +47,12 @@ void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) 
         return;
     }
 
+    int cantidad_segmentos = list_size(ctx->tabla_segmentos->segmentos);
+    uint32_t tam_segmentos = cantidad_segmentos * 3 * sizeof(uint32_t);
+
     t_paquete* resp = crear_paquete(RESPUESTA_CONTEXTO);
-    adherir_buffer(resp, 32); // PC(4) + AX,BX,CX,DX(1 c/u) + EAX,EBX,ECX,EDX(4 c/u) + SI,DI(4 c/u)
+    adherir_buffer(resp, 32 + sizeof(uint32_t) + tam_segmentos);
+
     buffer_agregar_uint32(resp->buffer, ctx->registros.pc);
     buffer_agregar_uint8(resp->buffer, ctx->registros.ax);
     buffer_agregar_uint8(resp->buffer, ctx->registros.bx);
@@ -59,6 +64,15 @@ void handle_pedir_contexto(int socket_cliente, t_buffer* buffer, t_log* logger) 
     buffer_agregar_uint32(resp->buffer, ctx->registros.edx);
     buffer_agregar_uint32(resp->buffer, ctx->registros.si);
     buffer_agregar_uint32(resp->buffer, ctx->registros.di);
+
+    buffer_agregar_uint32(resp->buffer, (uint32_t) cantidad_segmentos);
+    for (int i = 0; i < cantidad_segmentos; i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+        buffer_agregar_uint32(resp->buffer, seg->id);
+        buffer_agregar_uint32(resp->buffer, seg->base);
+        buffer_agregar_uint32(resp->buffer, seg->limite);
+    }
+
     enviar_paquete(resp, socket_cliente);
 }
 
@@ -83,7 +97,7 @@ void handle_actualizar_contexto(t_buffer* buffer) {
 void handle_memoria_libre(int socket_cliente) {
     t_paquete* resp = crear_paquete(RESPUESTA_ESPACIO_LIBRE);
     adherir_buffer(resp, sizeof(uint32_t));
-    buffer_agregar_uint32(resp->buffer, MEMORIA_LIBRE_FAKE);
+    buffer_agregar_uint32(resp->buffer, espacio_libre_total());
     enviar_paquete(resp, socket_cliente);
 }
 
@@ -100,6 +114,10 @@ void handle_lectura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger)
         t_paquete* resp = crear_paquete(LECTURA_OK);
         adherir_buffer(resp, tamanio);
         agregar_a_buffer(resp->buffer, datos_leidos, tamanio);
+        enviar_paquete(resp, socket_cliente);
+    } else {
+        t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
     }
     free(datos_leidos);
@@ -118,6 +136,10 @@ void handle_escritura_memoria(int socket_cliente, t_buffer* buffer, t_log* logge
     if (ok) {
         log_info(logger, "## PID: %d Escritura Dir. Física: %d Tamaño: %d", pid, dir_fisica, tamanio);
         t_paquete* resp = crear_paquete(ESCRITURA_OK);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    } else {
+        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
         adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
     }
@@ -191,6 +213,9 @@ void handle_eliminar_segmento(int socket_cliente, t_buffer* buffer, t_log* logge
         enviar_paquete(resp, socket_cliente);
     } else {
         log_error(logger, "## PID: %d - Error: Intentó eliminar segmento %d que no existe", pid, id_segmento);
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
     }
 }
 
@@ -237,10 +262,7 @@ void handle_finalizar_proceso(int socket_cliente, t_buffer* buffer, t_log* logge
         
         eliminar_contexto(pid);
         
-        char* key = string_itoa(pid);
-        t_list* instrs = dictionary_remove(instrucciones_por_pid, key);
-        if(instrs) list_destroy_and_destroy_elements(instrs, free);
-        free(key);
+        eliminar_instrucciones(pid);
 
         log_info(logger, "## PID: %d - Proceso Finalizado. Estructuras y memoria liberadas.", pid);
     }

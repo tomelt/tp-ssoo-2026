@@ -17,16 +17,17 @@ static uint32_t valor_de(t_registros* r, char* nombre)
     return 0;
 }
 
-void enviar_syscall(t_instruccion* instr, t_registros* registros, uint32_t pid, int socket_dispatch, t_log* logger)
+t_tipo_syscall enviar_syscall(t_instruccion* instr, t_registros* registros, uint32_t pid, int socket_dispatch, t_log* logger)
 {
     log_info(logger, "## (%u) - Solicitó syscall: %s", pid, instr->nombre);
 
     switch (instr->tipo) {
+
         case OP_EXIT: {
             t_paquete* paquete = crear_paquete(FIN_PROCESO);
             adherir_buffer(paquete, 0);
             enviar_paquete(paquete, socket_dispatch);
-            break;
+            return SYSCALL_LIBERA_CPU;
         }
 
         case OP_SLEEP: {
@@ -35,7 +36,7 @@ void enviar_syscall(t_instruccion* instr, t_registros* registros, uint32_t pid, 
             adherir_buffer(paquete, sizeof(uint32_t));
             buffer_agregar_uint32(paquete->buffer, tiempo_ms);
             enviar_paquete(paquete, socket_dispatch);
-            break;
+            return SYSCALL_LIBERA_CPU;
         }
 
         case OP_STDIN: {
@@ -46,7 +47,7 @@ void enviar_syscall(t_instruccion* instr, t_registros* registros, uint32_t pid, 
             buffer_agregar_uint32(paquete->buffer, direccion);
             buffer_agregar_uint32(paquete->buffer, tamanio);
             enviar_paquete(paquete, socket_dispatch);
-            break;
+            return SYSCALL_LIBERA_CPU;
         }
 
         case OP_STDOUT: {
@@ -57,11 +58,69 @@ void enviar_syscall(t_instruccion* instr, t_registros* registros, uint32_t pid, 
             buffer_agregar_uint32(paquete->buffer, direccion);
             buffer_agregar_uint32(paquete->buffer, tamanio);
             enviar_paquete(paquete, socket_dispatch);
-            break;
+            return SYSCALL_LIBERA_CPU;
+        }
+
+        case OP_MEM_ALLOC: {
+            uint32_t id_segmento = (uint32_t) atoi(instr->arg1);
+            uint32_t tamanio = (uint32_t) atoi(instr->arg2);
+            t_paquete* paquete = crear_paquete(MEM_ALLOC_OP);
+            adherir_buffer(paquete, sizeof(uint32_t) * 2);
+            buffer_agregar_uint32(paquete->buffer, id_segmento);
+            buffer_agregar_uint32(paquete->buffer, tamanio);
+            enviar_paquete(paquete, socket_dispatch);
+            return SYSCALL_SINCRONICA;
+        }
+
+        case OP_MEM_FREE: {
+            uint32_t id_segmento = (uint32_t) atoi(instr->arg1);
+            t_paquete* paquete = crear_paquete(MEM_FREE_OP);
+            adherir_buffer(paquete, sizeof(uint32_t));
+            buffer_agregar_uint32(paquete->buffer, id_segmento);
+            enviar_paquete(paquete, socket_dispatch);
+            return SYSCALL_SINCRONICA;
+        }
+
+        case OP_MUTEX_CREATE: {
+            uint32_t longitud = strlen(instr->arg1) + 1;
+            t_paquete* paquete = crear_paquete(MUTEX_CREATE_OP);
+            adherir_buffer(paquete, sizeof(uint32_t) + longitud);
+            buffer_agregar_string(paquete->buffer, instr->arg1);
+            enviar_paquete(paquete, socket_dispatch);
+            return SYSCALL_SINCRONICA;
+        }
+
+        case OP_MUTEX_LOCK: {
+            uint32_t longitud = strlen(instr->arg1) + 1;
+            t_paquete* paquete = crear_paquete(MUTEX_LOCK_OP);
+            adherir_buffer(paquete, sizeof(uint32_t) + longitud);
+            buffer_agregar_string(paquete->buffer, instr->arg1);
+            enviar_paquete(paquete, socket_dispatch);
+            return SYSCALL_SINCRONICA;
+        }
+
+        case OP_MUTEX_UNLOCK: {
+            uint32_t longitud = strlen(instr->arg1) + 1;
+            t_paquete* paquete = crear_paquete(MUTEX_UNLOCK_OP);
+            adherir_buffer(paquete, sizeof(uint32_t) + longitud);
+            buffer_agregar_string(paquete->buffer, instr->arg1);
+            enviar_paquete(paquete, socket_dispatch);
+            return SYSCALL_SINCRONICA;
+        }
+
+        case OP_INIT_PROC: {
+            uint32_t prioridad = (uint32_t) atoi(instr->arg2);
+            t_paquete* paquete = crear_paquete(INIT_PROC_OP);
+            uint32_t longitud_path = strlen(instr->arg1) + 1;
+            adherir_buffer(paquete, sizeof(uint32_t) + longitud_path + sizeof(uint32_t));
+            buffer_agregar_string(paquete->buffer, instr->arg1);
+            buffer_agregar_uint32(paquete->buffer, prioridad);
+            enviar_paquete(paquete, socket_dispatch);
+            return SYSCALL_LIBERA_CPU;
         }
 
         default:
             log_warning(logger, "Syscall %s no implementada todavia", instr->nombre);
-            break;
+            return SYSCALL_LIBERA_CPU;
     }
 }

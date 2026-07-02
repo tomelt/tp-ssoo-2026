@@ -32,6 +32,10 @@ char* puerto_kernel_memory() {
     return config_get_string_value(cpuConfig, "PUERTO_KERNEL_MEMORY");
 }
 
+int32_t segmentMaxSize(){   // NUEVO
+    return config_get_int_value(cpuConfig, "SEGMENT_MAX_SIZE");
+}
+
 void copiarConfig(){
     valoresCpu.log_level = logLevel();
     valoresCpu.idCpu = idCpu();
@@ -41,4 +45,5 @@ void copiarConfig(){
     valoresCpu.puertoScheduler = puertoScheduler();
     valoresCpu.ip_kernel_memory = ip_kernel_memory();
     valoresCpu.puerto_kernel_memory = puerto_kernel_memory();
+    valoresCpu.segmentMaxSize = segmentMaxSize();   // NUEVO
 }

@@ -1,6 +1,7 @@
 #include "planif_largo_plazo.h"
-#include "../planif_largo_plazo/planif_largo_plazo.h"
+#include "../planif_corto_plazo/planif_corto_plazo.h" 
 #include "../memory_kernel/memory_kernel.h"
+#include "../planificacion/planificacion.h"
 
 void iniciar_planif_largo_plazo(){
 
@@ -39,14 +40,62 @@ t_proceso* sacar_de_new(){
     return proceso;
 }
 
+void mover_a_ready(t_proceso *proceso){
+    switch (algoritmo_actual) {
+    case FIFO:
+    case RR:
+        cambiar_estado(proceso, READY);
+        monitor_list_add(monitor_ready, proceso);
+        sem_post(&sem_procesos_en_ready);
+        break;
 
-void mover_a_ready(t_proceso *proceso)
-{
-    cambiar_estado(proceso, READY); // loggea la transición
+    case CMN:
+        if (proceso->prioridad >= cantidad_colas_cmn) {
+            mover_a_exit_con_motivo(proceso, "PRIORIDAD_INVALIDA");
+            return;
+        }
+        cambiar_estado(proceso, READY);
+        // una cola por cada nivel de prioridad
+        t_monitor_queue *cola_ready_prioridad = list_get(colas_ready_cmn, proceso->prioridad);
+        monitor_queue_push(cola_ready_prioridad, proceso);
 
-    monitor_list_add(monitor_ready, proceso); // Lo dejamos como lista porque hay que agregar CMN
+        // QUEUE_PREEMPTION=TRUE: se revisa si hay CPU ejecutando un proceso menos prioritario
+        if (desalojo_entre_colas_cmn) {
+            pthread_mutex_lock(&monitor_cpus->mutex);
+            
+            for (int i = 0; i < list_size(monitor_cpus->list); i++) {
+                t_cpu *cpu = list_get(monitor_cpus->list, i);
 
-    sem_post(&sem_procesos_en_ready); // signal al corto plazo
+                pthread_mutex_lock(&cpu->mutex);
+
+                if (cpu->proceso_actual != NULL &&
+                    cpu->proceso_actual->prioridad > proceso->prioridad) {
+                    cpu->desalojo_por_prioridad = true;
+                    cpu->pid_desalojante = proceso->pcb.pid;
+                    cpu->prioridad_desalojante = proceso->prioridad;
+
+                    pthread_mutex_unlock(&cpu->mutex);
+                    pthread_mutex_unlock(&monitor_cpus->mutex);
+                    
+                    enviar_interrupcion_por_prioridad(cpu);
+
+
+                    sem_post(&sem_procesos_en_ready);
+                    return;
+                }
+                pthread_mutex_unlock(&cpu->mutex);
+            }
+            pthread_mutex_unlock(&monitor_cpus->mutex);
+        }
+        // Si QUEUE_PREEMPTION=FALSE, o si es TRUE pero no había CPU para desalojar
+        // el proceso queda en su cola READY CMN y corto plazo debe planificarlo
+        sem_post(&sem_procesos_en_ready);
+        break;
+
+    default:
+    log_error(loggerScheduler, "Algoritmo de planificacion invalido al mover a READY");
+    break;
+    }
 }
 
 void mover_new_a_ready(t_proceso *proceso){
@@ -57,16 +106,93 @@ void mover_new_a_ready(t_proceso *proceso){
 }
 
 void mover_a_exit(t_proceso* proceso) {
+    mover_a_exit_con_motivo(proceso, "EXIT");
+}
+
+void mover_a_exit_con_motivo(t_proceso* proceso, char* motivo) { 
 
     cambiar_estado(proceso, EXIT);
 
+    pedir_fin_proceso_a_memory(proceso->pcb.pid); 
+
     monitor_list_add(monitor_exit, proceso);
 
-    // Acá lógica de liberar memoria y destruir el PCB
     log_info(loggerScheduler,
-        "## (%d) finalizó su ejecución con motivo de EXIT",
-        proceso->pcb.pid);
+        "## (%d) finalizó su ejecución con motivo de %s",
+        proceso->pcb.pid,
+        motivo);
+}
 
-    //pthread_mutex_destroy(&proceso->pcb.mutex_pcb);
-   // free(proceso);  // no podemos hacer free proceso porque sino queda la lisat con un puntero void
+
+
+void finalizar_todos_los_procesos_por_bsod(){ 
+
+    // Si Kernel Memory avisa corrupcion, se finalizan todos los procesos
+    // y finaliza Kernel Scheduler con motivo BSOD
+
+    while(!monitor_queue_is_empty(monitor_new)){
+        t_proceso* proceso = monitor_queue_pop(monitor_new);
+
+        if(proceso != NULL && proceso->pcb.estado != EXIT){
+            mover_a_exit_con_motivo(proceso, "BSOD");
+        }
+    }
+
+    while(!monitor_list_is_empty(monitor_ready)){
+        t_proceso* proceso = monitor_list_remove(monitor_ready, 0);
+
+        if(proceso != NULL && proceso->pcb.estado != EXIT){
+            mover_a_exit_con_motivo(proceso, "BSOD");
+        }
+    }
+
+    if(colas_ready_cmn != NULL){
+        for(uint32_t prioridad = 0; prioridad < cantidad_colas_cmn; prioridad++){
+            t_monitor_queue* cola = list_get(colas_ready_cmn, prioridad);
+
+            while(!monitor_queue_is_empty(cola)){
+                t_proceso* proceso = monitor_queue_pop(cola);
+
+                if(proceso != NULL && proceso->pcb.estado != EXIT){
+                    mover_a_exit_con_motivo(proceso, "BSOD");
+                }
+            }
+        }
+    }
+
+    while(!monitor_list_is_empty(monitor_bloq)){
+        t_proceso* proceso = monitor_list_remove(monitor_bloq, 0);
+
+        if(proceso != NULL && proceso->pcb.estado != EXIT){
+            mover_a_exit_con_motivo(proceso, "BSOD");
+        }
+    }
+
+    pthread_mutex_lock(&monitor_cpus->mutex);
+
+    for(int i = 0; i < list_size(monitor_cpus->list); i++){
+        t_cpu* cpu = list_get(monitor_cpus->list, i);
+
+        pthread_mutex_lock(&cpu->mutex);
+
+        if(cpu->proceso_actual != NULL && cpu->proceso_actual->pcb.estado != EXIT){
+            t_proceso* proceso = cpu->proceso_actual;
+            cpu->proceso_actual = NULL;
+
+            pthread_mutex_unlock(&cpu->mutex);
+
+            mover_a_exit_con_motivo(proceso, "BSOD");
+
+            pthread_mutex_lock(&cpu->mutex);
+        }
+
+        pthread_mutex_unlock(&cpu->mutex);
+    }
+
+    pthread_mutex_unlock(&monitor_cpus->mutex);
+
+    log_error(loggerScheduler,
+        "Kernel Scheduler finaliza con motivo Blue Screen of Death (BSOD)");
+
+    exit(EXIT_FAILURE);
 }

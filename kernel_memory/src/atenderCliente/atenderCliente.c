@@ -5,17 +5,15 @@ void* hilo_atender_cliente(void* arg) {
     int socket = args->socketCliente;
     t_log* logger = args->logger;
     free(args);
-
     atenderClienteMemoria(socket, logger);
-
     return NULL;
 }
 
-void atenderClienteMemoria(int socket_cliente, t_log* logger) {
+void atenderClienteMemoria(int socket_cliente, t_log* logger){
     while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
         if(paquete == NULL) {
-            log_warning(logger, "No hay paquete");
+            log_warning(logger, "Cliente desconectado");
             close(socket_cliente);
             return;
         }
@@ -34,36 +32,33 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
             }
             case MS_HANDSHAKE: {
                 uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
-                
                 registrar_memory_stick(socket_cliente, tamanio);
-                
-                log_info(logger, "## Memory Stick de %d bytes conectada", tamanio);
+                log_info(logger, "## Memory Stick de %d bytes Conectada", tamanio);
                 confirmarHandshake(socket_cliente);
-
+                
                 if (socket_scheduler != -1) {
                     t_paquete* aviso = crear_paquete(NUEVA_MEMORIA_DISPONIBLE);
                     adherir_buffer(aviso, 0);
                     enviar_paquete(aviso, socket_scheduler);
                 }
-                
                 break;
             }
             case SWAP_HANDSHAKE: {
                 uint32_t block_size = buffer_leer_uint32(paquete->buffer);
                 uint32_t swap_size = buffer_leer_uint32(paquete->buffer);
-                
                 socket_swap = socket_cliente;
                 tamanio_bloque_swap = block_size;
-                
                 inicializar_bitmap_swap(block_size, swap_size);
-                
                 log_info(logger, "## SWAP Conectado. Tamaño: %d, Bloques de: %d", swap_size, block_size);
                 confirmarHandshake(socket_cliente);
                 break;
             }
             case CREAR_PROCESO: {
                 handle_crear_proceso(paquete->buffer, socket_cliente, logger);
-                log_info(logger, "## Proceso creado");
+                break;
+            }
+            case FINALIZAR_PROCESO: {
+                handle_finalizar_proceso(socket_cliente, paquete->buffer, logger);
                 break;
             }
             case PEDIR_INSTRUCCION: {
@@ -92,25 +87,27 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger) {
             }
             case CREAR_SEGMENTO: {
                 handle_crear_segmento(socket_cliente, paquete->buffer, logger);
+                break;
             }
             case ELIMINAR_SEGMENTO: {
                 handle_eliminar_segmento(socket_cliente, paquete->buffer, logger);
+                break;
             }
             case SUSPENDER_PROCESO: {
                 handle_suspender_proceso(socket_cliente, paquete->buffer, logger);
+                break;
             }
             case DES_SUSPENDER_PROCESO: {
                 handle_des_suspender_proceso(socket_cliente, paquete->buffer, logger);
+                break;
             }
             case CPUS_DESALOJADAS: {
                 ejecutar_compactacion(logger);
-                
                 t_paquete* resp = crear_paquete(COMPACTACION_FINALIZADA);
                 adherir_buffer(resp, 0);
                 enviar_paquete(resp, socket_cliente); 
                 break;
             }
-            
             default: {
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
                 break;

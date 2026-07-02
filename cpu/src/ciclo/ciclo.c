@@ -12,25 +12,65 @@ static int hay_interrupcion(int socket_interrupt)
     return recv(socket_interrupt, &peek, 1, MSG_PEEK | MSG_DONTWAIT) > 0;
 }
 
-void ejecutar_proceso(uint32_t pid, t_registros* registros, int socket_memoria, int socket_dispatch, int socket_interrupt, t_log* logger)
+void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_segmento,
+                       int socket_memoria, int socket_dispatch, int socket_interrupt, t_log* logger)
 {
+    t_registros* registros = &contexto->registros;
+
     while (1) {
         char* instruccion_str = pedir_instruccion(socket_memoria, pid, registros->pc, logger);
+
         t_instruccion* instr = decodificar(instruccion_str);
         free(instruccion_str);
 
         log_info(logger, "## PID: %u - Ejecutando: %s - %s %s %s",
-                 pid, instr->nombre,
-                 instr->arg1 ? instr->arg1 : "",
-                 instr->arg2 ? instr->arg2 : "",
-                 instr->arg3 ? instr->arg3 : "");
+            pid, instr->nombre,
+            instr->arg1 ? instr->arg1 : "",
+            instr->arg2 ? instr->arg2 : "",
+            instr->arg3 ? instr->arg3 : "");
 
-        t_resultado_execute resultado = ejecutar_instruccion(instr, registros, pid, logger);
+        t_resultado_execute resultado = ejecutar_instruccion(
+            instr, registros, contexto->tabla_segmentos, tam_max_segmento,
+            pid, socket_memoria, socket_dispatch, logger);
 
         if (resultado == ES_SYSCALL) {
             registros->pc++;
             actualizar_contexto(socket_memoria, pid, registros);
-            enviar_syscall(instr, registros, pid, socket_dispatch, logger);
+
+            t_tipo_instruccion tipo_instr = instr->tipo;
+            t_tipo_syscall tipo = enviar_syscall(instr, registros, pid, socket_dispatch, logger);
+            destruir_instruccion(instr);
+
+            if (tipo == SYSCALL_LIBERA_CPU) {
+                return;
+            }
+
+            t_paquete* respuesta = recibir_paquete(socket_dispatch);
+            if (respuesta == NULL) {
+                log_error(logger, "Se perdio la conexion con Kernel Scheduler tras syscall sincronica");
+                return;
+            }
+            bool debe_liberar = (respuesta->opcode == MUTEX_BLOQUEADO);
+            eliminar_paquete(respuesta);
+
+            if (debe_liberar) {
+                return;
+            }
+
+            if (tipo_instr == OP_MEM_ALLOC || tipo_instr == OP_MEM_FREE) {
+                refrescar_tabla_segmentos(socket_memoria, pid, contexto);
+            }
+
+            continue;
+        }
+
+        if (resultado == SEG_FAULT) {
+            registros->pc++;
+            actualizar_contexto(socket_memoria, pid, registros);
+            t_paquete* paquete = crear_paquete(SEG_FAULT_OP);
+            adherir_buffer(paquete, sizeof(uint32_t));
+            buffer_agregar_uint32(paquete->buffer, pid);
+            enviar_paquete(paquete, socket_dispatch);
             destruir_instruccion(instr);
             return;
         }
@@ -38,14 +78,12 @@ void ejecutar_proceso(uint32_t pid, t_registros* registros, int socket_memoria, 
         if (resultado == SIGUIENTE_NORMAL) {
             registros->pc++;
         }
-        // SIGUIENTE_SALTO: el PC ya fue actualizado por la instruccion (SET PC / JNZ)
 
         destruir_instruccion(instr);
 
         if (hay_interrupcion(socket_interrupt)) {
             t_paquete* interrupcion = recibir_paquete(socket_interrupt);
             log_info(logger, "## Interrupción recibida");
-
             actualizar_contexto(socket_memoria, pid, registros);
 
             t_paquete* paquete = crear_paquete(CPU_FIN_QUANTUM);
