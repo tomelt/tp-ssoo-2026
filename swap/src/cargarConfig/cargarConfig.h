@@ -15,6 +15,7 @@ typedef struct
     char* ipMemoria;
     int32_t blockSize;
     char* puertoMemoria;
+    int memoryDelay;
 
 } configValor;
 

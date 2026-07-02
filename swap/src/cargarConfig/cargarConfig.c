@@ -24,6 +24,10 @@ char* puertoMemoria(){
     return config_get_string_value(swapConfig, "PUERTO_MEMORIA");
 }
 
+int memoryDelay(){
+    return config_get_int_value(swapConfig, "MEMORY_DELAY");
+}
+
 void copiarConfig(){
     valoresSwap.log_level = logLevel();
     valoresSwap.swapFilePath = swapFilePath();
@@ -31,4 +35,5 @@ void copiarConfig(){
     valoresSwap.blockSize = blockSize();
     valoresSwap.ipMemoria = ipMemoria();
     valoresSwap.puertoMemoria = puertoMemoria();
+    valoresSwap.memoryDelay = memoryDelay();
 }

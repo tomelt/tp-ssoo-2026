@@ -4,6 +4,9 @@
 #include <utils/paquetes/paquetes.h>
 #include <utils/hilos/hilos.h>
 #include <stdint.h>
+#include <unistd.h>
+#include <string.h>
+#include <stdlib.h>
 
 extern void* memoria;
 extern uint32_t tamanio_memoria;

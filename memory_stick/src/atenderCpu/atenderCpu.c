@@ -1,7 +1,4 @@
 #include "./atenderCpu.h"
-#include <unistd.h>
-#include <string.h>
-#include <stdlib.h>
 
 void* hilo_atender_cliente(void* arg) {
     argsCliente* args = (argsCliente*)arg;
