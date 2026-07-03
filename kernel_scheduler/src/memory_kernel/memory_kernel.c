@@ -141,3 +141,61 @@ bool enviar_eliminar_segmento_a_memory(uint32_t pid, uint32_t id_segmento) {
     pthread_mutex_unlock(&mutex_memoria);
     return ok;
 }
+
+bool pedir_suspension_a_memory(t_proceso* proceso)
+{
+    pthread_mutex_lock(&mutex_memoria);
+
+    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+    adherir_buffer(paquete, sizeof(uint32_t));
+    buffer_agregar_uint32(paquete->buffer, proceso->pcb.pid);
+
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    if (respuesta == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(loggerScheduler, "Kernel Memory se desconectó durante SUSPENDER_PROCESO");
+        return false;
+    }
+
+    bool ok = respuesta->opcode == PROCESO_SUSPENDIDO_OK;
+
+    if (!ok) {
+        log_error(loggerScheduler, "Kernel Memory no pudo suspender PID %d", proceso->pcb.pid);
+    }
+
+    eliminar_paquete(respuesta);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    return ok;
+}
+
+bool pedir_desuspension_a_memory(t_proceso* proceso)
+{
+    pthread_mutex_lock(&mutex_memoria);
+
+    t_paquete* paquete = crear_paquete(DESUSPENDER_PROCESO);
+    adherir_buffer(paquete, sizeof(uint32_t));
+    buffer_agregar_uint32(paquete->buffer, proceso->pcb.pid);
+
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    if (respuesta == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        log_error(loggerScheduler, "Kernel Memory se desconectó durante DESUSPENDER_PROCESO");
+        return false;
+    }
+
+    bool ok = respuesta->opcode == PROCESO_DESUSPENDIDO_OK;
+
+    if (!ok) {
+        log_error(loggerScheduler, "Kernel Memory no pudo desuspender PID %d", proceso->pcb.pid);
+    }
+
+    eliminar_paquete(respuesta);
+    pthread_mutex_unlock(&mutex_memoria);
+
+    return ok;
+}
