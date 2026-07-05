@@ -123,10 +123,10 @@ char *estado_a_string(t_estado_proceso estado)
         return "EXEC";
     case BLOCK:
         return "BLOCK";
-    case SUSP_BLOCK:
-        return "SUSP_BLOCK";
+   case SUSP_BLOCK:
+        return "SUSP. BLOCK";
     case SUSP_READY:
-        return "SUSP_READY";
+        return "SUSP. READY";
     case EXIT:
         return "EXIT";
     default:
@@ -336,7 +336,7 @@ void registrar_cpu_dispatch(uint32_t id_cpu, int socket_dispatch)
     if (cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1 && !cpu->conectada) {
         cpu->conectada = true;
         sem_post(&sem_cpu_disponible);
-        log_info(loggerScheduler, "## CPU %d Conectada", id_cpu);
+        log_info(loggerScheduler, "## CPU %u Conectada", id_cpu);
     }
     pthread_mutex_unlock(&cpu->mutex);
 

@@ -227,7 +227,7 @@ void finalizar_io(t_io* io, t_paquete* paquete)
         cambiar_estado(proceso, SUSP_READY);
         agregar_a_susp_ready_ordenado(proceso);
 
-        log_info(loggerScheduler, "## (%d) finalizó IO y pasa a SUSP_READY", proceso->pcb.pid);
+        log_info(loggerScheduler, "## (%d) finalizó IO y pasa a SUSP. READY", proceso->pcb.pid);
         intentar_desuspender_procesos();
     }
 

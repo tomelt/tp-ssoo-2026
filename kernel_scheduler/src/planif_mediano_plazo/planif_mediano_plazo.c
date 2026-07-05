@@ -33,11 +33,6 @@ void* hilo_timer_suspension(void* arg)
             cambiar_estado(proceso, SUSP_BLOCK);
             monitor_list_add(monitor_susp_block, proceso);
 
-            log_info(
-                loggerScheduler,
-                "## (%d) Pasa del estado BLOCK al estado SUSP_BLOCK",
-                proceso->pcb.pid
-            );
         }
     }
 
