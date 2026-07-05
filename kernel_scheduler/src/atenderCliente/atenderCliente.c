@@ -145,6 +145,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_lock(&cpu->mutex);
             t_proceso* proceso = cpu->proceso_actual;
             cpu->proceso_actual = NULL;
+            confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
             log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
@@ -170,6 +171,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_lock(&cpu->mutex);
             t_proceso* proceso = cpu->proceso_actual;
             cpu->proceso_actual = NULL;
+            confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
             log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso->pcb.pid);
@@ -192,6 +194,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_lock(&cpu->mutex);
             t_proceso* proceso = cpu->proceso_actual;
             cpu->proceso_actual = NULL;
+            confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
             log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pcb.pid);
@@ -211,6 +214,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_lock(&cpu->mutex);
             t_proceso* proceso = cpu->proceso_actual;
             cpu->proceso_actual = NULL;
+            confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
@@ -266,6 +270,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_lock(&cpu->mutex);
             t_proceso* proceso = cpu->proceso_actual;
             cpu->proceso_actual = NULL;
+            confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
@@ -285,6 +290,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_lock(&cpu->mutex);
             t_proceso* proceso = cpu->proceso_actual;
             cpu->proceso_actual = NULL;
+            confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {

@@ -66,6 +66,7 @@ void iniciar_semaforos_planif()
     sem_init(&sem_procesos_en_new, 0, 0);
     sem_init(&sem_procesos_en_ready, 0, 0);
     sem_init(&sem_cpu_disponible, 0, 0);
+    sem_init(&sem_desalojo_compactacion, 0, 0);
 }
 
 void liberar_memoria_planif()
@@ -90,6 +91,7 @@ void liberar_semaforos_planif()
     sem_destroy(&sem_procesos_en_new);
     sem_destroy(&sem_procesos_en_ready);
     sem_destroy(&sem_cpu_disponible);
+    sem_destroy(&sem_desalojo_compactacion);
 }
 
 

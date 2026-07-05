@@ -9,4 +9,6 @@ void enviar_interrupcion_fin_quantum(t_cpu* cpu); // SOLO AVISA, NO DESALOJA
 
 void enviar_interrupcion_por_prioridad(t_cpu* cpu); 
 
+void enviar_interrupcion_compactacion(t_cpu* cpu);
+
 #endif

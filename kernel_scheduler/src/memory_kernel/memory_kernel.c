@@ -68,6 +68,46 @@ static void procesar_notificaciones_memory_pendientes(void)
     }
 }
 
+static bool manejar_compactacion_completa(void)
+{
+    pthread_mutex_lock(&mutex_compactacion);
+    compactacion_en_progreso = true;
+    pthread_mutex_unlock(&mutex_compactacion);
+
+    log_info(loggerScheduler, "## Inicio de compactación");
+
+    int cantidad_cpus_a_desalojar = enviar_interrupcion_a_cpus_por_compactacion();
+
+    for (int i = 0; i < cantidad_cpus_a_desalojar; i++) {
+        sem_wait(&sem_desalojo_compactacion);
+    }
+
+    t_paquete* paquete = crear_paquete(CPUS_DESALOJADAS);
+    adherir_buffer(paquete, 0);
+    enviar_paquete(paquete, socket_memoria);
+
+    t_paquete* respuesta = recibir_respuesta_memory(COMPACTACION_FINALIZADA);
+
+    bool ok = respuesta != NULL && respuesta->opcode == COMPACTACION_FINALIZADA;
+
+    if (!ok) {
+        log_error(loggerScheduler, "Kernel Memory no confirmó COMPACTACION_FINALIZADA");
+    }
+
+    pthread_mutex_lock(&mutex_compactacion);
+    compactacion_en_progreso = false;
+    pthread_mutex_unlock(&mutex_compactacion);
+
+    if (ok) {
+        log_info(loggerScheduler, "## Fin de compactación");
+    }
+
+    sem_post(&sem_cpu_disponible);
+    sem_post(&sem_procesos_en_ready);
+
+    return ok;
+}
+
 
 void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
     pthread_mutex_lock(&mutex_memoria);
@@ -191,7 +231,6 @@ bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t
     buffer_agregar_uint32(paquete->buffer, tamanio);
 
     enviar_paquete(paquete, socket_memoria);
-    eliminar_paquete(paquete);
 
     t_paquete* respuesta = recibir_paquete(socket_memoria);
 
@@ -216,6 +255,14 @@ bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t
 
         case SEGMENTO_NECESITA_COMPACTACION:
             log_warning(loggerScheduler, "PID %d - Kernel Memory respondió SEGMENTO_NECESITA_COMPACTACION", pid);
+
+            if (manejar_compactacion_completa()) {
+                pthread_mutex_unlock(&mutex_memoria);
+                procesar_notificaciones_memory_pendientes();
+
+                return enviar_crear_segmento_a_memory(pid, id_segmento, tamanio);
+            }
+
             ok = false;
             break;
 

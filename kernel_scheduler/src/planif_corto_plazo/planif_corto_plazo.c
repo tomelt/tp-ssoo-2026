@@ -1,7 +1,13 @@
 #include "planif_corto_plazo.h"
 #include "../planif_largo_plazo/planif_largo_plazo.h"
+#include <unistd.h>
+#include <commons/collections/list.h>
 t_algoritmo_planif algoritmo_actual;
 uint32_t quantum_ms;
+
+pthread_mutex_t mutex_compactacion = PTHREAD_MUTEX_INITIALIZER;
+sem_t sem_desalojo_compactacion;
+bool compactacion_en_progreso = false;
 
 char** algoritmos_colas_cmn = NULL; // QUEUES_ALGORITHMS
 uint32_t cantidad_colas_cmn = 0; // cantidad de elementos de QUEUES_ALGORITHMS
@@ -19,6 +25,17 @@ void* hilo_fn_corto_plazo(void* arg){
         sem_wait(&sem_procesos_en_ready);
         sem_wait(&sem_cpu_disponible);
 
+        pthread_mutex_lock(&mutex_compactacion);
+        bool esta_compactando = compactacion_en_progreso;
+        pthread_mutex_unlock(&mutex_compactacion);
+
+        if (esta_compactando) {
+            sem_post(&sem_procesos_en_ready);
+            sem_post(&sem_cpu_disponible);
+            usleep(1000);
+            continue;
+        }
+
         t_cpu* cpu = obtener_cpu_libre();
 
         if(cpu == NULL){
@@ -26,7 +43,6 @@ void* hilo_fn_corto_plazo(void* arg){
             sem_post(&sem_procesos_en_ready);
             continue;
         }
-
 
         t_proceso* proceso = sacar_de_ready();
         if(proceso == NULL){
@@ -37,6 +53,7 @@ void* hilo_fn_corto_plazo(void* arg){
         mover_a_exec(proceso, cpu);
 
     }
+
     return NULL;
     
 }
@@ -136,6 +153,17 @@ void desalojar_proceso_cpu(t_cpu* cpu){  //cuando cpu confirma FIN DE QUANTUM o 
         return;
     }
 
+    pthread_mutex_lock(&mutex_compactacion);
+    bool fue_desalojo_por_compactacion = compactacion_en_progreso;
+    pthread_mutex_unlock(&mutex_compactacion);
+
+    if (fue_desalojo_por_compactacion) {
+        mover_a_ready_principio_por_compactacion(proceso);
+        sem_post(&sem_cpu_disponible);
+        sem_post(&sem_desalojo_compactacion);
+        return;
+    }
+
     if(fue_desalojo_por_prioridad){
         log_info(loggerScheduler,
             "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d",
@@ -182,6 +210,41 @@ t_proceso* sacar_de_ready(){
     }
 }
 
+void mover_a_ready_principio_por_compactacion(t_proceso* proceso)
+{
+    cambiar_estado(proceso, READY);
+
+    switch (algoritmo_actual) {
+        case FIFO:
+        case RR:
+            pthread_mutex_lock(&monitor_ready->mutex);
+            list_add_in_index(monitor_ready->list, 0, proceso);
+            pthread_mutex_unlock(&monitor_ready->mutex);
+
+            sem_post(&sem_procesos_en_ready);
+            break;
+
+        case CMN:
+            if (proceso->prioridad >= cantidad_colas_cmn) {
+                mover_a_exit_con_motivo(proceso, "PRIORIDAD_INVALIDA");
+                return;
+            }
+
+            t_monitor_queue* cola = list_get(colas_ready_cmn, proceso->prioridad);
+
+            pthread_mutex_lock(&cola->mutex);
+            list_add_in_index(cola->queue->elements, 0, proceso);
+            pthread_mutex_unlock(&cola->mutex);
+
+            sem_post(&sem_procesos_en_ready);
+            break;
+
+        default:
+            log_error(loggerScheduler, "Algoritmo inválido al reencolar por compactación");
+            break;
+    }
+}
+
 t_cpu* obtener_cpu_libre() {
     t_cpu* libre = NULL;
     
@@ -214,5 +277,41 @@ void liberar_cpu(t_cpu* cpu){
     sem_post(&sem_cpu_disponible);
 }
 
+int enviar_interrupcion_a_cpus_por_compactacion(void)
+{
+    int cantidad_interrumpidas = 0;
 
+    pthread_mutex_lock(&monitor_cpus->mutex);
+
+    for (int i = 0; i < list_size(monitor_cpus->list); i++) {
+        t_cpu* cpu = list_get(monitor_cpus->list, i);
+
+        pthread_mutex_lock(&cpu->mutex);
+        bool esta_ejecutando =
+            cpu->conectada &&
+            cpu->fd_interrupt != -1 &&
+            cpu->proceso_actual != NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+
+        if (esta_ejecutando) {
+            enviar_interrupcion_compactacion(cpu);
+            cantidad_interrumpidas++;
+        }
+    }
+
+    pthread_mutex_unlock(&monitor_cpus->mutex);
+
+    return cantidad_interrumpidas;
+}
+
+void confirmar_cpu_liberada_por_compactacion(void)
+{
+    pthread_mutex_lock(&mutex_compactacion);
+    bool esta_compactando = compactacion_en_progreso;
+    pthread_mutex_unlock(&mutex_compactacion);
+
+    if (esta_compactando) {
+        sem_post(&sem_desalojo_compactacion);
+    }
+}
 

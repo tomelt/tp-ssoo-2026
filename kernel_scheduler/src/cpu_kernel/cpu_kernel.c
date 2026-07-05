@@ -47,3 +47,19 @@ void enviar_interrupcion_por_prioridad(t_cpu* cpu) {
     adherir_buffer(paquete, 0);
     enviar_paquete(paquete, fd_interrupt);
 }
+
+void enviar_interrupcion_compactacion(t_cpu* cpu)
+{
+    pthread_mutex_lock(&cpu->mutex);
+    bool cpu_ocupada = cpu->proceso_actual != NULL;
+    int fd_interrupt = cpu->fd_interrupt;
+    pthread_mutex_unlock(&cpu->mutex);
+
+    if (!cpu_ocupada || fd_interrupt == -1) {
+        return;
+    }
+
+    t_paquete* paquete = crear_paquete(INICIAR_COMPACTACION);
+    adherir_buffer(paquete, 0);
+    enviar_paquete(paquete, fd_interrupt);
+}
