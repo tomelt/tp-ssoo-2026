@@ -108,6 +108,16 @@ void finalizar_io(t_io* io, t_paquete* paquete){
         return;
     }
 
+    if (proceso->pcb.estado == EXIT) {
+        log_warning(loggerScheduler, "Finalizó IO del PID %d pero el proceso ya estaba en EXIT", proceso->pcb.pid);
+
+        pthread_mutex_lock(&io->mutex);
+        io->proceso_actual = NULL;
+        pthread_mutex_unlock(&io->mutex);
+
+        return;
+    }
+
     if (strcmp(io->tipo, "STDIN") == 0) {
         uint32_t tamanio_datos = buffer_leer_uint32(paquete->buffer);
         char* datos = buffer_leer_string(paquete->buffer, tamanio_datos);
@@ -124,8 +134,13 @@ void finalizar_io(t_io* io, t_paquete* paquete){
         log_info(loggerScheduler, "## (%d) finalizó IO y pasa a READY", proceso->pcb.pid);
     }
     else if (proceso->pcb.estado == SUSP_BLOCK) {
+        pthread_mutex_lock(&monitor_susp_block->mutex);
+        list_remove_element(monitor_susp_block->list, proceso);
+        pthread_mutex_unlock(&monitor_susp_block->mutex);
+
         cambiar_estado(proceso, SUSP_READY);
         agregar_a_susp_ready_ordenado(proceso);
+
         log_info(loggerScheduler, "## (%d) finalizó IO y pasa a SUSP_READY", proceso->pcb.pid);
         intentar_desuspender_procesos();
     }

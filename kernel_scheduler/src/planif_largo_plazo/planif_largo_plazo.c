@@ -182,13 +182,21 @@ void finalizar_todos_los_procesos_por_bsod(){
         }
     }
 
-    while(!monitor_list_is_empty(monitor_susp_ready)){
-    t_proceso* proceso = monitor_list_remove(monitor_susp_ready, 0);
+    while(!monitor_list_is_empty(monitor_susp_block)){
+        t_proceso* proceso = monitor_list_remove(monitor_susp_block, 0);
 
-    if(proceso != NULL && proceso->pcb.estado != EXIT){
-        mover_a_exit_por_bsod_sin_memory(proceso);
+        if(proceso != NULL && proceso->pcb.estado != EXIT){
+            mover_a_exit_por_bsod_sin_memory(proceso);
+        }
     }
-}
+
+    while(!monitor_list_is_empty(monitor_susp_ready)){
+        t_proceso* proceso = monitor_list_remove(monitor_susp_ready, 0);
+
+        if(proceso != NULL && proceso->pcb.estado != EXIT){
+            mover_a_exit_por_bsod_sin_memory(proceso);
+        }
+    }
 
     pthread_mutex_lock(&monitor_cpus->mutex);
 

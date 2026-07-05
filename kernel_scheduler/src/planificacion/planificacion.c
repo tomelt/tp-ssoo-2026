@@ -16,6 +16,7 @@ t_monitor_queue* monitor_new = NULL;
 t_monitor_list* monitor_ready = NULL;
 t_monitor_list* monitor_bloq = NULL;
 t_monitor_list* monitor_susp_ready = NULL;
+t_monitor_list* monitor_susp_block = NULL;
 t_monitor_list* monitor_exit = NULL;
 t_monitor_list* monitor_cpus = NULL;
 
@@ -49,6 +50,7 @@ void iniciar_estruct_planif()
     monitor_new = monitor_queue_create();
     monitor_ready = monitor_list_create();
     monitor_bloq = monitor_list_create();
+    monitor_susp_block = monitor_list_create();
     monitor_susp_ready = monitor_list_create();
     monitor_exit = monitor_list_create();
     monitor_cpus = monitor_list_create();
@@ -76,6 +78,7 @@ void liberar_memoria_planif()
 
     monitor_list_destroy(monitor_ready);
     monitor_list_destroy(monitor_bloq);
+    monitor_list_destroy(monitor_susp_block);
     monitor_list_destroy(monitor_susp_ready);
     monitor_list_destroy(monitor_exit);
     

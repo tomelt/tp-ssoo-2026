@@ -25,6 +25,7 @@ extern t_monitor_queue* monitor_new;
 extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
 extern t_monitor_list* monitor_susp_ready;
+extern t_monitor_list*  monitor_susp_block;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
 
