@@ -7,6 +7,8 @@
 #include <utils/hilos/hilos.h>
 #include <pthread.h> 
 #include <instrucciones/instrucciones.h>
+#include <administracion/administracion.h>
+#include <segmentacion/segmentacion.h>
 
 t_config* memoriaConfig = NULL;
 configValor valoresMemory;
@@ -25,6 +27,8 @@ int main(int argc, char* argv[]) {
 
     iniciar_contextos();
     iniciar_instrucciones();
+    iniciar_segmentacion();
+    iniciar_estructuras_administracion();
 
     int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 

@@ -51,19 +51,28 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
                 return;
             }
 
-            bool debe_liberar =
-                respuesta->opcode == MUTEX_BLOQUEADO ||
-                respuesta->opcode == MEM_ALLOC_ERROR ||
-                respuesta->opcode == MEM_FREE_ERROR;
+            t_opcode opcode_respuesta = respuesta->opcode;
+
+            bool mutex_bloqueado =
+                opcode_respuesta == MUTEX_BLOQUEADO;
 
             bool memoria_ok =
-                respuesta->opcode == MEM_ALLOC_OK ||
-                respuesta->opcode == MEM_FREE_OK;
+                opcode_respuesta == MEM_ALLOC_OK ||
+                opcode_respuesta == MEM_FREE_OK;
 
-            eliminar_paquete(respuesta);
+            bool memoria_error =
+                opcode_respuesta == MEM_ALLOC_ERROR ||
+                opcode_respuesta == MEM_FREE_ERROR;
 
-            if (debe_liberar) {
+            if (mutex_bloqueado) {
                 return;
+            }
+
+            if (memoria_error) {
+                log_warning(logger,
+                            "PID: %u - La syscall de memoria falló, pero el proceso continúa",
+                            pid);
+                continue;
             }
 
             if (memoria_ok && (tipo_instr == OP_MEM_ALLOC || tipo_instr == OP_MEM_FREE)) {

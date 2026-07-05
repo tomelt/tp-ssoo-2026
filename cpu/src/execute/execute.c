@@ -62,24 +62,42 @@ static void ejecutar_sub(t_instruccion* instr, t_registros* r, t_log* logger)
 // ---- helpers para hablar con Kernel Memory (LEER_MEMORIA / ESCRIBIR_MEMORIA) ----
 
 static bool leer_memoria_fisica(int socket_memoria, uint32_t pid, uint32_t dir_fisica,
-                                 uint32_t tamanio, void* destino, t_log* logger)
+                                uint32_t tamanio, void* destino, t_log* logger)
 {
     t_paquete* paquete = crear_paquete(LEER_MEMORIA);
     adherir_buffer(paquete, sizeof(uint32_t) * 3);
+
     buffer_agregar_uint32(paquete->buffer, pid);
     buffer_agregar_uint32(paquete->buffer, dir_fisica);
     buffer_agregar_uint32(paquete->buffer, tamanio);
+
     enviar_paquete(paquete, socket_memoria);
 
     t_paquete* respuesta = recibir_paquete(socket_memoria);
-    if (respuesta == NULL || respuesta->opcode != LECTURA_OK) {
-        log_error(logger, "Error al leer memoria fisica %u", dir_fisica);
-        if (respuesta != NULL) eliminar_paquete(respuesta);
+
+    if (respuesta == NULL) {
+        log_error(logger, "Kernel Memory se desconectó al leer memoria física %u", dir_fisica);
         return false;
     }
 
-    uint32_t longitud = buffer_leer_uint32(respuesta->buffer);
-    leer_de_buffer(respuesta->buffer, destino, longitud);
+    if (respuesta->opcode != LECTURA_OK) {
+        log_error(logger, "Error al leer memoria física %u. Opcode recibido: %d",
+                  dir_fisica, respuesta->opcode);
+        eliminar_paquete(respuesta);
+        return false;
+    }
+
+    if (respuesta->buffer->size != tamanio) {
+        log_error(logger,
+                  "Lectura inválida desde Memory. Esperaba %u bytes y recibí %u bytes",
+                  tamanio,
+                  respuesta->buffer->size);
+        eliminar_paquete(respuesta);
+        return false;
+    }
+
+    leer_de_buffer(respuesta->buffer, destino, tamanio);
+
     eliminar_paquete(respuesta);
     return true;
 }

@@ -7,8 +7,9 @@
 #include "../planif_mediano_plazo/planif_mediano_plazo.h"
 #include <utils/paquetes/paquetes.h>
 #include <string.h>
+#include <stdbool.h>
 
-void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso);
+bool enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso);
 char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio);
 bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, void* datos);
 void pedir_fin_proceso_a_memory(uint32_t pid);

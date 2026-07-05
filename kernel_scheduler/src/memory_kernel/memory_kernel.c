@@ -187,7 +187,8 @@ static bool manejar_compactacion_completa(void)
 }
 
 
-void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
+bool enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso)
+{
     pthread_mutex_lock(&mutex_memoria);
 
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
@@ -201,12 +202,19 @@ void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
 
     t_paquete* respuesta = recibir_respuesta_memory(PROCESO_CREADO_OK);
 
-    if (respuesta == NULL || respuesta->opcode != PROCESO_CREADO_OK) {
-        log_error(loggerScheduler, "Kernel Memory no confirmó CREAR_PROCESO para PID %d", proceso->pcb.pid);
+    bool ok = respuesta != NULL && respuesta->opcode == PROCESO_CREADO_OK;
+
+    if (!ok) {
+        log_error(loggerScheduler,
+                  "Kernel Memory no confirmó CREAR_PROCESO para PID %d",
+                  proceso->pcb.pid);
     }
 
     pthread_mutex_unlock(&mutex_memoria);
+
     procesar_notificaciones_memory_pendientes();
+
+    return ok;
 }
 
 char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio)

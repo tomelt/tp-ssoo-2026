@@ -7,11 +7,26 @@ void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
 
     char* path_absoluto = string_from_format("%s/%s", valoresMemory.sctriptsBasePath, path_relativo);
 
+    bool instrucciones_ok = crear_proceso(pid, path_absoluto);
+
+    if (!instrucciones_ok) {
+        log_error(logger,
+                "No se pudo crear el proceso PID %d porque no se cargaron sus instrucciones",
+                pid);
+
+        free(path_relativo);
+        free(path_absoluto);
+
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    }
+
     crear_contexto(pid);
-    crear_proceso(pid, path_absoluto);
-    
+
     log_info(logger, "## PID: %d - Proceso Creado", pid);
-    
+
     free(path_relativo);
     free(path_absoluto);
 

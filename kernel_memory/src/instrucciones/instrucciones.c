@@ -29,13 +29,18 @@ t_list* cargar_instrucciones(char* path) {
     return lista;
 }
 
-void crear_proceso(int pid, char* path) {
+bool crear_proceso(int pid, char* path) {
     t_list* instrucciones = cargar_instrucciones(path);
 
-    if(!instrucciones) return;
+    if (instrucciones == NULL) {
+        return false;
+    }
 
     char* key = string_itoa(pid);
     dictionary_put(instrucciones_por_pid, key, instrucciones);
+    free(key);
+
+    return true;
 }
 
 char* obtener_instruccion(int pid, int pc) {

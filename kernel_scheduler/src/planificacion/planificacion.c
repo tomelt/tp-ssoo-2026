@@ -4,6 +4,7 @@
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../cargarConfig/cargarConfig.h"
 #include <planif_corto_plazo/planif_corto_plazo.h>
+#include "../planif_mediano_plazo/planif_mediano_plazo.h"
 #include <unistd.h>
 
 t_io* io_sleep;
@@ -566,6 +567,44 @@ void manejar_desconexion_io_por_socket(int socket_io)
     destruir_io(io);
 }
 
+static void despertar_proceso_que_toma_mutex(t_proceso* proceso, char* nombre_mutex)
+{
+    if (proceso == NULL) {
+        return;
+    }
+
+    if (proceso->pcb.estado == BLOCK) {
+        monitor_list_remove_element(monitor_bloq, proceso);
+        mover_a_ready(proceso);
+
+        log_info(loggerScheduler,
+                 "## (%d) Toma el Mutex %s",
+                 proceso->pcb.pid,
+                 nombre_mutex);
+        return;
+    }
+
+    if (proceso->pcb.estado == SUSP_BLOCK) {
+        monitor_list_remove_element(monitor_susp_block, proceso);
+
+        cambiar_estado(proceso, SUSP_READY);
+        agregar_a_susp_ready_ordenado(proceso);
+
+        log_info(loggerScheduler,
+                 "## (%d) Toma el Mutex %s y pasa a SUSP_READY",
+                 proceso->pcb.pid,
+                 nombre_mutex);
+
+        intentar_desuspender_procesos();
+        return;
+    }
+
+    log_warning(loggerScheduler,
+                "PID %d tomó Mutex %s pero estaba en estado inesperado: %s",
+                proceso->pcb.pid,
+                nombre_mutex,
+                estado_a_string(proceso->pcb.estado));
+}
 
 t_mutex_so* buscar_mutex_por_nombre(char* nombre) {
 
@@ -693,9 +732,10 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
 
         cambiar_estado(proceso, BLOCK);
         monitor_list_add(monitor_bloq, proceso);
+        iniciar_timer_suspension(proceso);
 
         log_info(loggerScheduler, "## (%d) Bloqueado esperando Mutex %s",
-                 proceso->pcb.pid, nombre);
+                proceso->pcb.pid, nombre);
 
         // Avisarle a la CPU que el proceso fue bloqueado 
         t_paquete* respuesta = crear_paquete(MUTEX_BLOQUEADO);
@@ -766,11 +806,7 @@ void mutex_unlock(char* nombre, t_cpu* cpu) {
 
         pthread_mutex_unlock(&m->mutex);
 
-        monitor_list_remove_element(monitor_bloq, siguiente);
-        mover_a_ready(siguiente);
-
-        log_info(loggerScheduler, "## (%d) Toma el Mutex %s ",
-                 siguiente->pcb.pid, nombre);
+        despertar_proceso_que_toma_mutex(siguiente, nombre);
     }
 
     // NUEVO: avisarle a la CPU que liberó el mutex que puede seguir
@@ -829,13 +865,7 @@ void liberar_mutexes_de_proceso(t_proceso* proceso)
 
                 pthread_mutex_unlock(&m->mutex);
 
-                monitor_list_remove_element(monitor_bloq, siguiente);
-                mover_a_ready(siguiente);
-
-                log_info(loggerScheduler,
-                         "## (%d) Toma el Mutex %s",
-                         siguiente->pcb.pid,
-                         m->nombre);
+                despertar_proceso_que_toma_mutex(siguiente, m->nombre);
             }
         } else {
             pthread_mutex_unlock(&m->mutex);
