@@ -44,14 +44,51 @@ static void liberar_info_segmento_swap(t_segmento_swap* info) {
     free(info);
 }
 
-void suspender_proceso(uint32_t pid, t_log* logger) {
+bool suspender_proceso(uint32_t pid, t_log* logger) {
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
 
     if (ctx == NULL) {
         log_error(logger, "No existe contexto para suspender PID %d", pid);
-        return;
+        return false;
     }
 
+    if (socket_swap < 0 || bitmap_swap == NULL || tamanio_bloque_swap == 0) {
+        log_error(logger, "No se puede suspender PID %d porque SWAP no está inicializado", pid);
+        return false;
+    }
+
+    int bloques_necesarios_totales = 0;
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        uint32_t tamanio_seg = seg->limite - seg->base;
+
+        if (tamanio_seg == 0) {
+            continue;
+        }
+
+        bloques_necesarios_totales += (int) ceil((double) tamanio_seg / tamanio_bloque_swap);
+    }
+
+    int bloques_libres = 0;
+
+    for (int i = 0; i < bitarray_get_max_bit(bitmap_swap); i++) {
+        if (!bitarray_test_bit(bitmap_swap, i)) {
+            bloques_libres++;
+        }
+    }
+
+    if (bloques_libres < bloques_necesarios_totales) {
+        log_error(logger,
+                  "No hay bloques suficientes en SWAP para suspender PID %d. Necesarios: %d - Libres: %d",
+                  pid,
+                  bloques_necesarios_totales,
+                  bloques_libres);
+        return false;
+    }
+
+    
     for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
         t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
 
@@ -72,7 +109,7 @@ void suspender_proceso(uint32_t pid, t_log* logger) {
                       seg->id);
 
             liberar_bloques_swap(bloques);
-            return;
+            return false;
         }
 
         void* buffer_seg = malloc(tamanio_seg);
@@ -80,7 +117,7 @@ void suspender_proceso(uint32_t pid, t_log* logger) {
         if (buffer_seg == NULL) {
             log_error(logger, "No se pudo reservar buffer para suspender PID %d", pid);
             liberar_bloques_swap(bloques);
-            return;
+            return false;
         }
 
         bool ok_lectura = rw_fisica(seg->base, tamanio_seg, buffer_seg, false, logger);
@@ -93,7 +130,7 @@ void suspender_proceso(uint32_t pid, t_log* logger) {
 
             free(buffer_seg);
             liberar_bloques_swap(bloques);
-            return;
+            return false;
         }
 
         for (int b = 0; b < list_size(bloques); b++) {
@@ -130,7 +167,7 @@ void suspender_proceso(uint32_t pid, t_log* logger) {
 
                 free(buffer_seg);
                 liberar_bloques_swap(bloques);
-                return;
+                return false;
             }
 
             eliminar_paquete(resp_swap);
@@ -143,7 +180,7 @@ void suspender_proceso(uint32_t pid, t_log* logger) {
         if (info_swap == NULL) {
             log_error(logger, "No se pudo reservar metadata SWAP para PID %d", pid);
             liberar_bloques_swap(bloques);
-            return;
+            return false;
         }
 
         info_swap->bloques = bloques;
@@ -164,6 +201,8 @@ void suspender_proceso(uint32_t pid, t_log* logger) {
                  seg->id,
                  tamanio_seg);
     }
+
+    return true;
 }
 
 bool des_suspender_proceso(uint32_t pid, t_log* logger) {
@@ -321,4 +360,30 @@ bool des_suspender_proceso(uint32_t pid, t_log* logger) {
     }
 
     return true;
+}
+
+void liberar_swap_de_proceso(uint32_t pid, t_log* logger)
+{
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        char* key = string_from_format("%d-%d", pid, seg->id);
+        t_segmento_swap* info_swap = dictionary_remove(mapa_swap, key);
+        free(key);
+
+        if (info_swap != NULL) {
+            liberar_info_segmento_swap(info_swap);
+
+            log_info(logger,
+                     "PID %d - Segmento %d liberado de SWAP al finalizar proceso",
+                     pid,
+                     seg->id);
+        }
+    }
 }

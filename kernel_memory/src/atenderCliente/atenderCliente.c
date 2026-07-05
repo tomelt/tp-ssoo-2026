@@ -1,4 +1,6 @@
 #include "atenderCliente.h"
+#include <ioFisica/ioFisica.h>
+#include <administracion/administracion.h>
 
 void* hilo_atender_cliente(void* arg) {
     argsCliente* args = (argsCliente*)arg;
@@ -12,11 +14,21 @@ void* hilo_atender_cliente(void* arg) {
 void atenderClienteMemoria(int socket_cliente, t_log* logger){
     while (1) {
         t_paquete* paquete = recibir_paquete(socket_cliente);
-        if(paquete == NULL) {
-            log_warning(logger, "Cliente desconectado");
+
+        if (paquete == NULL) {
+            if (socket_pertenece_a_memory_stick(socket_cliente)) {
+                log_error(logger,
+                        "Se desconectó un Memory Stick. Se notifica MEMORIA_CORRUPTA al Kernel Scheduler.");
+
+                disparar_bsod(logger);
+            } else {
+                log_warning(logger, "Cliente desconectado");
+            }
+
             close(socket_cliente);
             return;
         }
+        
         switch(paquete->opcode) {
             case CPU_HANDSHAKE: {
                 uint32_t idCpu = buffer_leer_uint32(paquete->buffer);

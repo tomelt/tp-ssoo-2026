@@ -1,4 +1,5 @@
 #include "handlersMemoria.h"
+#include <contexto/contexto.h>
 
 void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
@@ -328,7 +329,18 @@ void handle_crear_segmento(int socket_cliente, t_buffer* buffer, t_log* logger) 
     uint32_t tamanio = buffer_leer_uint32(buffer);
 
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
-    if (!ctx) return; 
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        log_error(logger,
+                "## PID: %d - Error al crear segmento %d: no existe contexto",
+                pid,
+                id_segmento);
+
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    } 
 
     t_hueco* hueco = buscar_hueco(tamanio);
 
@@ -372,23 +384,53 @@ void handle_eliminar_segmento(int socket_cliente, t_buffer* buffer, t_log* logge
     uint32_t id_segmento = buffer_leer_uint32(buffer);
 
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
-    
-    bool por_id(void* elemento) {
-        return ((t_segmento*)elemento)->id == id_segmento;
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        log_error(logger,
+                  "## PID: %d - Error al eliminar segmento %d: no existe contexto",
+                  pid,
+                  id_segmento);
+
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
     }
-    
-    t_segmento* seg = list_remove_by_condition(ctx->tabla_segmentos->segmentos, por_id);
-    
+
+    t_segmento* seg = NULL;
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* actual = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        if (actual->id == id_segmento) {
+            seg = list_remove(ctx->tabla_segmentos->segmentos, i);
+            break;
+        }
+    }
+
     if (seg != NULL) {
-        agregar_hueco_libre(seg->base, seg->limite);
-        log_info(logger, "## PID: %d - Segmento %d Eliminado (Base: %d, Límite: %d)", pid, id_segmento, seg->base, seg->limite);
+        if (seg->limite > seg->base) {
+            agregar_hueco_libre(seg->base, seg->limite);
+        }
+
+        log_info(logger,
+                "## PID: %d - Segmento %d Eliminado (Base: %d, Límite: %d)",
+                pid,
+                id_segmento,
+                seg->base,
+                seg->limite);
+
         free(seg);
-        
+
         t_paquete* resp = crear_paquete(SEGMENTO_ELIMINADO_OK);
         adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
     } else {
-        log_error(logger, "## PID: %d - Error: Intentó eliminar segmento %d que no existe", pid, id_segmento);
+        log_error(logger,
+                "## PID: %d - Error: Intentó eliminar segmento %d que no existe",
+                pid,
+                id_segmento);
+
         t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
         adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
@@ -397,11 +439,19 @@ void handle_eliminar_segmento(int socket_cliente, t_buffer* buffer, t_log* logge
 
 void handle_suspender_proceso(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
-    
-    suspender_proceso(pid, logger);
-    log_info(logger, "## Proceso PID: %d Suspendido", pid);
-    
-    t_paquete* resp = crear_paquete(PROCESO_SUSPENDIDO_OK);
+
+    bool ok = suspender_proceso(pid, logger);
+
+    t_paquete* resp;
+
+    if (ok) {
+        log_info(logger, "## Proceso PID: %d Suspendido", pid);
+        resp = crear_paquete(PROCESO_SUSPENDIDO_OK);
+    } else {
+        log_error(logger, "## Proceso PID: %d no se pudo suspender", pid);
+        resp = crear_paquete(PROCESO_SUSPENDIDO_ERROR);
+    }
+
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
 }
@@ -429,20 +479,29 @@ void handle_finalizar_proceso(int socket_cliente, t_buffer* buffer, t_log* logge
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
 
     if (ctx != NULL) {
+      
+        liberar_swap_de_proceso(pid, logger);
+
         for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
             t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+
             if (seg->limite > seg->base) {
                 agregar_hueco_libre(seg->base, seg->limite);
             }
         }
-        
+
         eliminar_contexto(pid);
-        
         eliminar_instrucciones(pid);
 
-        log_info(logger, "## PID: %d - Proceso Finalizado. Estructuras y memoria liberadas.", pid);
+        log_info(logger,
+                 "## PID: %d - Proceso Finalizado. Estructuras, memoria y SWAP liberados.",
+                 pid);
+    } else {
+        log_warning(logger,
+                    "Se pidió finalizar PID %d pero no existe contexto en Kernel Memory",
+                    pid);
     }
-    
+
     t_paquete* resp = crear_paquete(PROCESO_FINALIZADO_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
