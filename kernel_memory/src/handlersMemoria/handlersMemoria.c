@@ -101,6 +101,167 @@ void handle_memoria_libre(int socket_cliente) {
     enviar_paquete(resp, socket_cliente);
 }
 
+static bool traducir_logica_a_fisica_memory(
+    uint32_t pid,
+    uint32_t direccion_logica,
+    uint32_t tamanio,
+    uint32_t* direccion_fisica
+) {
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        return false;
+    }
+
+    uint32_t id_segmento = direccion_logica / valoresMemory.segmentMaxSize;
+    uint32_t desplazamiento = direccion_logica % valoresMemory.segmentMaxSize;
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* segmento = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        if (segmento->id == id_segmento) {
+            uint32_t tamanio_segmento = segmento->limite - segmento->base;
+
+            if (desplazamiento + tamanio > tamanio_segmento) {
+                return false;
+            }
+
+            *direccion_fisica = segmento->base + desplazamiento;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void handle_lectura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* logger)
+{
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t direccion_logica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    uint32_t direccion_fisica = 0;
+
+    bool traduccion_ok = traducir_logica_a_fisica_memory(
+        pid,
+        direccion_logica,
+        tamanio,
+        &direccion_fisica
+    );
+
+    if (!traduccion_ok) {
+        log_error(
+            logger,
+            "## PID: %d - Error al traducir lectura lógica. DL: %d - Tamaño: %d",
+            pid,
+            direccion_logica,
+            tamanio
+        );
+
+        t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    }
+
+    void* datos_leidos = malloc(tamanio);
+
+    bool ok = rw_fisica(
+        direccion_fisica,
+        tamanio,
+        datos_leidos,
+        false,
+        logger
+    );
+
+    if (ok) {
+        log_info(
+            logger,
+            "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            direccion_fisica,
+            tamanio
+        );
+
+        t_paquete* resp = crear_paquete(LECTURA_OK);
+        adherir_buffer(resp, tamanio);
+        agregar_a_buffer(resp->buffer, datos_leidos, tamanio);
+        enviar_paquete(resp, socket_cliente);
+    }
+    else {
+        t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+
+    free(datos_leidos);
+}
+
+void handle_escritura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* logger)
+{
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t direccion_logica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    void* datos_a_escribir = malloc(tamanio);
+    leer_de_buffer(buffer, datos_a_escribir, tamanio);
+
+    uint32_t direccion_fisica = 0;
+
+    bool traduccion_ok = traducir_logica_a_fisica_memory(
+        pid,
+        direccion_logica,
+        tamanio,
+        &direccion_fisica
+    );
+
+    if (!traduccion_ok) {
+        log_error(
+            logger,
+            "## PID: %d - Error al traducir escritura lógica. DL: %d - Tamaño: %d",
+            pid,
+            direccion_logica,
+            tamanio
+        );
+
+        free(datos_a_escribir);
+
+        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    }
+
+    bool ok = rw_fisica(
+        direccion_fisica,
+        tamanio,
+        datos_a_escribir,
+        true,
+        logger
+    );
+
+    if (ok) {
+        log_info(
+            logger,
+            "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            direccion_fisica,
+            tamanio
+        );
+
+        t_paquete* resp = crear_paquete(ESCRITURA_OK);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+    else {
+        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+
+    free(datos_a_escribir);
+}
+
 void handle_lectura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t dir_fisica = buffer_leer_uint32(buffer);

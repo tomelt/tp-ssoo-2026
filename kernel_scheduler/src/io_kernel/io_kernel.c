@@ -22,8 +22,24 @@ void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
             enviar_stdin_a_io(io, proceso->pcb.pid, proceso->tamanio_io);
         }
         else if (strcmp(io->tipo, "STDOUT") == 0) {
-            char* contenido = pedir_lectura_memory(proceso->pcb.pid, proceso->direccion_logica_io, proceso->tamanio_io);
-            enviar_stdout_a_io(io, proceso->pcb.pid, contenido);
+            char* contenido = pedir_lectura_memory(
+                proceso->pcb.pid,
+                proceso->direccion_logica_io,
+                proceso->tamanio_io
+            );
+
+            if (contenido == NULL) {
+                log_error(loggerScheduler, "No se pudo leer memoria para STDOUT del PID %d", proceso->pcb.pid);
+                mover_a_exit_con_motivo(proceso, "ERROR_LECTURA_MEMORIA_STDOUT");
+
+                pthread_mutex_lock(&io->mutex);
+                io->proceso_actual = NULL;
+                pthread_mutex_unlock(&io->mutex);
+                
+                return;
+            }
+
+            enviar_stdout_a_io(io, proceso->pcb.pid, contenido, proceso->tamanio_io);
             free(contenido);
         }
 
@@ -63,17 +79,18 @@ void enviar_stdin_a_io(t_io* io, uint32_t pid, uint32_t tamanio){
     enviar_paquete(paquete, io->fd);
 }
 
-void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido){
-    uint32_t longitud = strlen(contenido) + 1;
+void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido, uint32_t tamanio)
+{
     t_paquete* paquete = crear_paquete(IO_STDOUT);
 
     adherir_buffer(paquete,
                    sizeof(uint32_t)   // PID
-                 + sizeof(uint32_t)   // longitud string
-                 + longitud);         // contenido
+                 + sizeof(uint32_t)   // tamanio
+                 + tamanio);          // bytes
 
     buffer_agregar_uint32(paquete->buffer, pid);
-    buffer_agregar_string(paquete->buffer, contenido);
+    buffer_agregar_uint32(paquete->buffer, tamanio);
+    agregar_a_buffer(paquete->buffer, contenido, tamanio);
 
     enviar_paquete(paquete, io->fd);
 }

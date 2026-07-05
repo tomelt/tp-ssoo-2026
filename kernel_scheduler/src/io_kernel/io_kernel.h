@@ -24,6 +24,6 @@ void enviar_o_encolar_io(t_io* io, t_proceso* proceso);
 
 void enviar_sleep_a_io(t_io* io, uint32_t pid, uint32_t tiempo_ms);
 void enviar_stdin_a_io(t_io* io, uint32_t pid, uint32_t tamanio);
-void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido);
+void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido, uint32_t tamanio);
 
 #endif

@@ -85,6 +85,15 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                 handle_escritura_memoria(socket_cliente, paquete->buffer, logger);
                 break;
             }
+            case LEER_MEMORIA_LOGICA: {
+                handle_lectura_memoria_logica(socket_cliente, paquete->buffer, logger);
+                break;
+            }
+
+            case ESCRIBIR_MEMORIA_LOGICA: {
+                handle_escritura_memoria_logica(socket_cliente, paquete->buffer, logger);
+                break;
+            }
             case CREAR_SEGMENTO: {
                 handle_crear_segmento(socket_cliente, paquete->buffer, logger);
                 break;

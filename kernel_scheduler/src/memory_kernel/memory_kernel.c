@@ -134,7 +134,7 @@ void enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso){
 char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio)
 {
     pthread_mutex_lock(&mutex_memoria);
-    t_paquete* paquete = crear_paquete(LEER_MEMORIA);
+    t_paquete* paquete = crear_paquete(LEER_MEMORIA_LOGICA);
    
     adherir_buffer(paquete, sizeof(uint32_t) * 3);
     buffer_agregar_uint32(paquete->buffer, pid);
@@ -147,13 +147,13 @@ char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tam
 
     if (respuesta == NULL) {
         pthread_mutex_unlock(&mutex_memoria);
-        log_error(loggerScheduler, "kernel memory se desconectó al LEER_MEMORIA");
+        log_error(loggerScheduler, "kernel memory se desconectó al LEER_MEMORIA_LOGICA");
         procesar_notificaciones_memory_pendientes();
         return NULL;
     }
 
     if (respuesta->opcode != LECTURA_OK) {
-        log_error(loggerScheduler, "Kernel Memory respondió error en LEER_MEMORIA. Opcode: %d", respuesta->opcode);
+        log_error(loggerScheduler, "Kernel Memory respondió error en LEER_MEMORIA_LOGICA. Opcode: %d", respuesta->opcode);
         pthread_mutex_unlock(&mutex_memoria);
         procesar_notificaciones_memory_pendientes();
         return NULL;
@@ -173,20 +173,22 @@ bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t ta
 {
     pthread_mutex_lock(&mutex_memoria);
 
-    t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+    t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA_LOGICA);
     // PID + direccion logica + tamaño + bytes a escribir
     adherir_buffer(paquete, sizeof(uint32_t) * 3 + tamanio);
     buffer_agregar_uint32(paquete->buffer, pid);
     buffer_agregar_uint32(paquete->buffer, direccion_logica);
     buffer_agregar_uint32(paquete->buffer, tamanio);
     agregar_a_buffer(paquete->buffer, datos, tamanio);
+
     enviar_paquete(paquete, socket_memoria);
 
     // memory debe confirmar el pedido
     t_paquete* respuesta = recibir_respuesta_memory(ESCRITURA_OK);
     if (respuesta == NULL) {
         pthread_mutex_unlock(&mutex_memoria);
-        log_error(loggerScheduler, "Kernel Memory se desconectó durante ESCRIBIR_MEMORIA");
+        log_error(loggerScheduler, "Kernel Memory se desconectó durante ESCRIBIR_MEMORIA_LOGICA");
+        procesar_notificaciones_memory_pendientes();
         return false;
     }
 
