@@ -254,7 +254,10 @@ t_cpu* obtener_cpu_libre() {
 
             pthread_mutex_lock(&cpu->mutex);
 
-                if (cpu->proceso_actual == NULL && cpu->fd_dispatch != -1 && cpu->fd_interrupt != -1) { 
+                if (cpu->conectada &&
+                    cpu->proceso_actual == NULL &&
+                    cpu->fd_dispatch != -1 &&
+                    cpu->fd_interrupt != -1) {
                     libre = cpu;
                     pthread_mutex_unlock(&cpu->mutex);
                     break;

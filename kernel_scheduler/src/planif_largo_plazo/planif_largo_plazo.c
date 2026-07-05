@@ -109,7 +109,13 @@ void mover_a_exit(t_proceso* proceso) {
     mover_a_exit_con_motivo(proceso, "EXIT");
 }
 
-void mover_a_exit_con_motivo(t_proceso* proceso, char* motivo) { 
+void mover_a_exit_con_motivo(t_proceso* proceso, char* motivo) 
+{ 
+    if (proceso == NULL) {
+        return;
+    }
+
+    liberar_mutexes_de_proceso(proceso);
 
     cambiar_estado(proceso, EXIT);
 

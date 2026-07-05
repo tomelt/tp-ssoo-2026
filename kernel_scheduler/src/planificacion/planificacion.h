@@ -130,6 +130,7 @@ t_mutex_so* buscar_mutex_por_nombre(char* nombre);
 void        mutex_create(char* nombre, t_cpu* cpu);
 void        mutex_lock  (char* nombre, t_cpu* cpu);
 void        mutex_unlock(char* nombre, t_cpu* cpu);
+void liberar_mutexes_de_proceso(t_proceso* proceso);
 
 
 
@@ -160,6 +161,7 @@ void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt);
 t_cpu *buscar_cpu_por_socket_dispatch(int socket_dispatch);
 t_cpu* buscar_cpu_por_id(uint32_t id_cpu);
 t_cpu* crear_cpu(uint32_t id_cpu);
+void manejar_desconexion_cpu_por_socket(int socket);
 
 
 /* ===== IO ===== */
@@ -168,5 +170,6 @@ t_io *buscar_io_por_socket(int socket_io);
 t_io* buscar_io_por_tipo(char* tipo);
 t_io* crear_io(char* nombre_io, int socket_io);
 void destruir_io(t_io* io);
+void manejar_desconexion_io_por_socket(int socket_io);
 
 #endif

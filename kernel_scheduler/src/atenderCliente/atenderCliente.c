@@ -18,7 +18,11 @@ void atenderClienteScheduler(int socket, t_log* logger) {
         t_paquete* paquete = recibir_paquete(socket);
 
         if (paquete == NULL) {
-            log_warning(logger, "Cliente desconectado");
+            log_warning(logger, "Cliente desconectado en socket %d", socket);
+
+            manejar_desconexion_cpu_por_socket(socket);
+            manejar_desconexion_io_por_socket(socket);
+
             close(socket);
             return;
         }
@@ -70,8 +74,6 @@ void atenderClienteScheduler(int socket, t_log* logger) {
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
                 break;
         }
-
-        eliminar_paquete(paquete);
     }
 }
 
@@ -125,6 +127,15 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
     if (cpu == NULL) {
         log_warning(logger, "CPU no encontrada para socket %d", socket);
+        return;
+    }
+
+    pthread_mutex_lock(&cpu->mutex);
+    bool cpu_conectada = cpu->conectada && cpu->fd_dispatch == socket;
+    pthread_mutex_unlock(&cpu->mutex);
+
+    if (!cpu_conectada) {
+        log_warning(logger, "Se recibió paquete de una CPU desconectada en socket %d", socket);
         return;
     }
 
