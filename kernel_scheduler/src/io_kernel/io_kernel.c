@@ -23,7 +23,7 @@ void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
         log_error(loggerScheduler, "Se intentó enviar un proceso NULL a IO %s", io->tipo);
         return;
     }
-    
+
     pthread_mutex_lock(&io->mutex);
 
     if (io->proceso_actual == NULL) {
@@ -45,12 +45,33 @@ void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
 
             if (contenido == NULL) {
                 log_error(loggerScheduler, "No se pudo leer memoria para STDOUT del PID %d", proceso->pcb.pid);
+
+                if (proceso->pcb.estado == BLOCK) {
+                    pthread_mutex_lock(&monitor_bloq->mutex);
+                    list_remove_element(monitor_bloq->list, proceso);
+                    pthread_mutex_unlock(&monitor_bloq->mutex);
+                }
+                else if (proceso->pcb.estado == SUSP_BLOCK) {
+                    pthread_mutex_lock(&monitor_susp_block->mutex);
+                    list_remove_element(monitor_susp_block->list, proceso);
+                    pthread_mutex_unlock(&monitor_susp_block->mutex);
+                }
+
                 mover_a_exit_con_motivo(proceso, "ERROR_LECTURA_MEMORIA_STDOUT");
 
                 pthread_mutex_lock(&io->mutex);
+
                 io->proceso_actual = NULL;
+
+                if (!queue_is_empty(io->cola_bloqueados)) {
+                    t_proceso* siguiente = queue_pop(io->cola_bloqueados);
+                    pthread_mutex_unlock(&io->mutex);
+
+                    enviar_o_encolar_io(io, siguiente);
+                    return;
+                }
+
                 pthread_mutex_unlock(&io->mutex);
-                
                 return;
             }
 
@@ -112,8 +133,8 @@ void enviar_stdout_a_io(t_io* io, uint32_t pid, char* contenido, uint32_t tamani
 
 
 
-void finalizar_io(t_io* io, t_paquete* paquete){
-    
+void finalizar_io(t_io* io, t_paquete* paquete)
+{
     pthread_mutex_lock(&io->mutex);
     t_proceso* proceso = io->proceso_actual;
     pthread_mutex_unlock(&io->mutex);
@@ -127,24 +148,74 @@ void finalizar_io(t_io* io, t_paquete* paquete){
         log_warning(loggerScheduler, "Finalizó IO del PID %d pero el proceso ya estaba en EXIT", proceso->pcb.pid);
 
         pthread_mutex_lock(&io->mutex);
-        io->proceso_actual = NULL;
-        pthread_mutex_unlock(&io->mutex);
 
+        io->proceso_actual = NULL;
+
+        if (!queue_is_empty(io->cola_bloqueados)) {
+            t_proceso* siguiente = queue_pop(io->cola_bloqueados);
+            pthread_mutex_unlock(&io->mutex);
+
+            enviar_o_encolar_io(io, siguiente);
+            return;
+        }
+
+        pthread_mutex_unlock(&io->mutex);
         return;
     }
 
     if (strcmp(io->tipo, "STDIN") == 0) {
         uint32_t tamanio_datos = buffer_leer_uint32(paquete->buffer);
-        char* datos = buffer_leer_string(paquete->buffer, tamanio_datos);
-        pedir_escritura_memory(proceso->pcb.pid, proceso->direccion_logica_io, proceso->tamanio_io, datos);
+
+        char* datos = malloc(tamanio_datos);
+        leer_de_buffer(paquete->buffer, datos, tamanio_datos);
+
+        bool ok = pedir_escritura_memory(
+            proceso->pcb.pid,
+            proceso->direccion_logica_io,
+            proceso->tamanio_io,
+            datos
+        );
+
         free(datos);
+
+        if (!ok) {
+            log_error(loggerScheduler, "No se pudo escribir en memoria para STDIN del PID %d", proceso->pcb.pid);
+
+            if (proceso->pcb.estado == BLOCK) {
+                pthread_mutex_lock(&monitor_bloq->mutex);
+                list_remove_element(monitor_bloq->list, proceso);
+                pthread_mutex_unlock(&monitor_bloq->mutex);
+            }
+            else if (proceso->pcb.estado == SUSP_BLOCK) {
+                pthread_mutex_lock(&monitor_susp_block->mutex);
+                list_remove_element(monitor_susp_block->list, proceso);
+                pthread_mutex_unlock(&monitor_susp_block->mutex);
+            }
+
+            mover_a_exit_con_motivo(proceso, "ERROR_ESCRITURA_MEMORIA_STDIN");
+
+            pthread_mutex_lock(&io->mutex);
+
+            io->proceso_actual = NULL;
+
+            if (!queue_is_empty(io->cola_bloqueados)) {
+                t_proceso* siguiente = queue_pop(io->cola_bloqueados);
+                pthread_mutex_unlock(&io->mutex);
+
+                enviar_o_encolar_io(io, siguiente);
+                return;
+            }
+
+            pthread_mutex_unlock(&io->mutex);
+            return;
+        }
     }
 
-    pthread_mutex_lock(&monitor_bloq->mutex);
-    list_remove_element(monitor_bloq->list, proceso);
-    pthread_mutex_unlock(&monitor_bloq->mutex);
-
     if (proceso->pcb.estado == BLOCK) {
+        pthread_mutex_lock(&monitor_bloq->mutex);
+        list_remove_element(monitor_bloq->list, proceso);
+        pthread_mutex_unlock(&monitor_bloq->mutex);
+
         mover_a_ready(proceso);
         log_info(loggerScheduler, "## (%d) finalizó IO y pasa a READY", proceso->pcb.pid);
     }
@@ -165,12 +236,12 @@ void finalizar_io(t_io* io, t_paquete* paquete){
     io->proceso_actual = NULL;
 
     if (!queue_is_empty(io->cola_bloqueados)) {
-
         t_proceso* siguiente = queue_pop(io->cola_bloqueados);
 
         pthread_mutex_unlock(&io->mutex);
         enviar_o_encolar_io(io, siguiente);
         return;
     }
+
     pthread_mutex_unlock(&io->mutex);
 }
