@@ -206,6 +206,7 @@ bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t ta
 void pedir_fin_proceso_a_memory(uint32_t pid) {
 
     pthread_mutex_lock(&mutex_memoria);
+
     t_paquete* paquete = crear_paquete(FINALIZAR_PROCESO); 
     
     adherir_buffer(paquete, sizeof(uint32_t));
@@ -214,12 +215,23 @@ void pedir_fin_proceso_a_memory(uint32_t pid) {
 
     t_paquete* respuesta = recibir_respuesta_memory(PROCESO_FINALIZADO_OK);
 
-    if (respuesta == NULL || respuesta->opcode != PROCESO_FINALIZADO_OK) {
+    bool ok = respuesta != NULL && respuesta->opcode == PROCESO_FINALIZADO_OK;
+
+    if (!ok) {
         log_error(loggerScheduler, "Kernel Memory no confirmó FINALIZAR_PROCESO para PID %d", pid);
     }
 
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
+    }
+
     pthread_mutex_unlock(&mutex_memoria);
+
     procesar_notificaciones_memory_pendientes();
+
+    if (ok) {
+        intentar_desuspender_procesos();
+    }
 }
 
 bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t tamanio)
@@ -256,11 +268,17 @@ bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t
             break;
 
         case SEGMENTO_NECESITA_COMPACTACION:
-            log_warning(loggerScheduler, "PID %d - Kernel Memory respondió SEGMENTO_NECESITA_COMPACTACION", pid);
+            log_warning(
+                loggerScheduler,
+                "PID %d - Kernel Memory respondió SEGMENTO_NECESITA_COMPACTACION",
+                pid
+            );
 
             if (manejar_compactacion_completa()) {
                 pthread_mutex_unlock(&mutex_memoria);
+
                 procesar_notificaciones_memory_pendientes();
+                intentar_desuspender_procesos();
 
                 return enviar_crear_segmento_a_memory(pid, id_segmento, tamanio);
             }
@@ -295,26 +313,47 @@ bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t
 
     return ok;
 }
+
 bool enviar_eliminar_segmento_a_memory(uint32_t pid, uint32_t id_segmento) {
     pthread_mutex_lock(&mutex_memoria);
 
     t_paquete* paquete = crear_paquete(ELIMINAR_SEGMENTO);
+
     adherir_buffer(paquete, sizeof(uint32_t) * 2);
     buffer_agregar_uint32(paquete->buffer, pid);
     buffer_agregar_uint32(paquete->buffer, id_segmento);
+
     enviar_paquete(paquete, socket_memoria);
 
     t_paquete* respuesta = recibir_respuesta_memory(SEGMENTO_ELIMINADO_OK);
+
     if (respuesta == NULL) {
         log_error(loggerScheduler, "Kernel Memory se desconectó durante ELIMINAR_SEGMENTO");
         pthread_mutex_unlock(&mutex_memoria);
+        procesar_notificaciones_memory_pendientes();
         return false;
     }
 
     bool ok = respuesta->opcode == SEGMENTO_ELIMINADO_OK;
 
+    if (!ok) {
+        log_error(
+            loggerScheduler,
+            "Kernel Memory no confirmó ELIMINAR_SEGMENTO para PID %d - Segmento %d. Opcode: %d",
+            pid,
+            id_segmento,
+            respuesta->opcode
+        );
+    }
+
     pthread_mutex_unlock(&mutex_memoria);
+
     procesar_notificaciones_memory_pendientes();
+
+    if (ok) {
+        intentar_desuspender_procesos();
+    }
+
     return ok;
 }
 
@@ -323,15 +362,18 @@ bool pedir_suspension_a_memory(t_proceso* proceso)
     pthread_mutex_lock(&mutex_memoria);
 
     t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+
     adherir_buffer(paquete, sizeof(uint32_t));
     buffer_agregar_uint32(paquete->buffer, proceso->pcb.pid);
 
     enviar_paquete(paquete, socket_memoria);
 
     t_paquete* respuesta = recibir_respuesta_memory(PROCESO_SUSPENDIDO_OK);
+
     if (respuesta == NULL) {
         pthread_mutex_unlock(&mutex_memoria);
         log_error(loggerScheduler, "Kernel Memory se desconectó durante SUSPENDER_PROCESO");
+        procesar_notificaciones_memory_pendientes();
         return false;
     }
 
@@ -342,7 +384,13 @@ bool pedir_suspension_a_memory(t_proceso* proceso)
     }
 
     pthread_mutex_unlock(&mutex_memoria);
+
     procesar_notificaciones_memory_pendientes();
+
+    if (ok) {
+        intentar_desuspender_procesos();
+    }
+
     return ok;
 }
 
