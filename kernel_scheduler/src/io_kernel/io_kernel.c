@@ -9,6 +9,21 @@ void bloquear_proceso_por_io(t_proceso* proceso)
 
 
 void enviar_o_encolar_io(t_io* io, t_proceso* proceso) {
+
+    if (io == NULL) {
+        log_error(
+            loggerScheduler,
+            "Se intentó enviar PID %d a una IO NULL",
+            proceso != NULL ? proceso->pcb.pid : -1
+        );
+        return;
+    }
+
+    if (proceso == NULL) {
+        log_error(loggerScheduler, "Se intentó enviar un proceso NULL a IO %s", io->tipo);
+        return;
+    }
+    
     pthread_mutex_lock(&io->mutex);
 
     if (io->proceso_actual == NULL) {

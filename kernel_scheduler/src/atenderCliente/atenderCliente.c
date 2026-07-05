@@ -99,6 +99,25 @@ void responderIo(t_paquete* paquete, int socket, t_log* logger)
     free(nombre);
 }
 
+static void finalizar_por_io_inexistente(t_cpu* cpu, t_proceso* proceso, char* tipo_io, t_log* logger)
+{
+    if (proceso == NULL) {
+        log_error(logger, "CPU %d solicitó IO %s pero no tenía proceso en EXEC", cpu->id, tipo_io);
+        sem_post(&sem_cpu_disponible);
+        return;
+    }
+
+    log_error(
+        logger,
+        "## (%d) solicitó IO %s pero no hay instancia conectada",
+        proceso->pcb.pid,
+        tipo_io
+    );
+
+    mover_a_exit_con_motivo(proceso, "IO_INEXISTENTE");
+
+    sem_post(&sem_cpu_disponible);
+}
 
 void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 {
@@ -148,18 +167,26 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
+            if (proceso == NULL) {
+                log_error(loggerScheduler, "CPU %d solicitó SLEEP pero no tenía proceso actual", cpu->id);
+                sem_post(&sem_cpu_disponible);
+                break;
+            }
+
             log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
 
             proceso->tiempo_sleep_io = tiempo_ms;
+
             t_io* io = buscar_io_por_tipo("SLEEP");
+
+            if (io == NULL) {
+                finalizar_por_io_inexistente(cpu, proceso, "SLEEP", logger);
+                break;
+            }
 
             bloquear_proceso_por_io(proceso);
             sem_post(&sem_cpu_disponible);
 
-            if (io == NULL) {
-                log_error(logger, "No hay IO de tipo SLEEP conectada");
-                break;
-            }
             enviar_o_encolar_io(io, proceso);
             break;
         }
@@ -174,6 +201,12 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
+            if (proceso == NULL) {
+                log_error(loggerScheduler, "CPU %d solicitó STDIN pero no tenía proceso actual", cpu->id);
+                sem_post(&sem_cpu_disponible);
+                break;
+            }
+
             log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso->pcb.pid);
 
             proceso->direccion_logica_io = direccion_logica;
@@ -181,8 +214,14 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
             t_io* io = buscar_io_por_tipo("STDIN");
 
+             if (io == NULL) {
+                finalizar_por_io_inexistente(cpu, proceso, "STDIN", logger);
+                break;
+            }
+
             bloquear_proceso_por_io(proceso);
             sem_post(&sem_cpu_disponible);
+
             enviar_o_encolar_io(io, proceso);
             break;
         }
@@ -197,6 +236,12 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
+             if (proceso == NULL) {
+                log_error(loggerScheduler, "CPU %d solicitó STDOUT pero no tenía proceso actual", cpu->id);
+                sem_post(&sem_cpu_disponible);
+                break;
+            }
+
             log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pcb.pid);
 
             proceso->direccion_logica_io = direccion_logica;
@@ -204,8 +249,14 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
             t_io* io = buscar_io_por_tipo("STDOUT");
 
+            if (io == NULL) {
+                finalizar_por_io_inexistente(cpu, proceso, "SLEEP", logger);
+                break;
+            }
+
             bloquear_proceso_por_io(proceso);
             sem_post(&sem_cpu_disponible);
+
             enviar_o_encolar_io(io, proceso);
             break;
         }
