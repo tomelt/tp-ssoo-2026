@@ -123,7 +123,21 @@ void mover_a_exit_con_motivo(t_proceso* proceso, char* motivo) {
         motivo);
 }
 
+static void mover_a_exit_por_bsod_sin_memory(t_proceso* proceso)
+{
+    if (proceso == NULL || proceso->pcb.estado == EXIT) {
+        return;
+    }
 
+    cambiar_estado(proceso, EXIT);
+
+    log_info(loggerScheduler,
+        "## (%d) finalizó su ejecución con motivo de BSOD",
+        proceso->pcb.pid
+    );
+
+    monitor_list_add(monitor_exit, proceso);
+}
 
 void finalizar_todos_los_procesos_por_bsod(){ 
 
@@ -134,7 +148,7 @@ void finalizar_todos_los_procesos_por_bsod(){
         t_proceso* proceso = monitor_queue_pop(monitor_new);
 
         if(proceso != NULL && proceso->pcb.estado != EXIT){
-            mover_a_exit_con_motivo(proceso, "BSOD");
+            mover_a_exit_por_bsod_sin_memory(proceso);
         }
     }
 
@@ -142,7 +156,7 @@ void finalizar_todos_los_procesos_por_bsod(){
         t_proceso* proceso = monitor_list_remove(monitor_ready, 0);
 
         if(proceso != NULL && proceso->pcb.estado != EXIT){
-            mover_a_exit_con_motivo(proceso, "BSOD");
+            mover_a_exit_por_bsod_sin_memory(proceso);
         }
     }
 
@@ -154,7 +168,7 @@ void finalizar_todos_los_procesos_por_bsod(){
                 t_proceso* proceso = monitor_queue_pop(cola);
 
                 if(proceso != NULL && proceso->pcb.estado != EXIT){
-                    mover_a_exit_con_motivo(proceso, "BSOD");
+                    mover_a_exit_por_bsod_sin_memory(proceso);
                 }
             }
         }
@@ -164,9 +178,17 @@ void finalizar_todos_los_procesos_por_bsod(){
         t_proceso* proceso = monitor_list_remove(monitor_bloq, 0);
 
         if(proceso != NULL && proceso->pcb.estado != EXIT){
-            mover_a_exit_con_motivo(proceso, "BSOD");
+            mover_a_exit_por_bsod_sin_memory(proceso);
         }
     }
+
+    while(!monitor_list_is_empty(monitor_susp_ready)){
+    t_proceso* proceso = monitor_list_remove(monitor_susp_ready, 0);
+
+    if(proceso != NULL && proceso->pcb.estado != EXIT){
+        mover_a_exit_por_bsod_sin_memory(proceso);
+    }
+}
 
     pthread_mutex_lock(&monitor_cpus->mutex);
 
@@ -181,7 +203,7 @@ void finalizar_todos_los_procesos_por_bsod(){
 
             pthread_mutex_unlock(&cpu->mutex);
 
-            mover_a_exit_con_motivo(proceso, "BSOD");
+            mover_a_exit_por_bsod_sin_memory(proceso);
 
             pthread_mutex_lock(&cpu->mutex);
         }
