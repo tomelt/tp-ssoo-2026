@@ -16,5 +16,6 @@ bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t
 bool enviar_eliminar_segmento_a_memory(uint32_t pid, uint32_t id_segmento);
 bool pedir_suspension_a_memory(t_proceso* proceso);
 bool pedir_desuspension_a_memory(t_proceso* proceso);
+void* escuchar_notificaciones_memory(void* arg);
 
 #endif

@@ -10,6 +10,7 @@
 #include <planif_corto_plazo/planif_corto_plazo.h>
 #include <planificacion/planificacion.h>
 #include <atenderCliente/atenderCliente.h>
+#include <memory_kernel/memory_kernel.h>
 
 t_config* schedulerConfig;
 int socket_memoria;
@@ -46,6 +47,10 @@ int main(int argc, char* argv[]) {
 	mandarHandshakeSCH(socket_memoria);
 	resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerScheduler);
 	log_info (loggerScheduler, "## Conectado a Kernel Memory");
+
+	pthread_t hilo_notificaciones_memory;
+	pthread_create(&hilo_notificaciones_memory, NULL, escuchar_notificaciones_memory, NULL);
+	pthread_detach(hilo_notificaciones_memory);
 
 
 	//CREAR Y PONER PROCESO INICIAL EN NEW

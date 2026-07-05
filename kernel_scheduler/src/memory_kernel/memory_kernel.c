@@ -2,19 +2,26 @@
 #include "../planificacion/planificacion.h"
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include "../planif_mediano_plazo/planif_mediano_plazo.h"
+#include <sys/select.h>
+#include <unistd.h>
+
 extern int socket_memoria;
 pthread_mutex_t mutex_memoria = PTHREAD_MUTEX_INITIALIZER;
 
+static pthread_mutex_t mutex_notificaciones_memory = PTHREAD_MUTEX_INITIALIZER;
 static bool pendiente_nueva_memoria = false;
 static bool pendiente_memoria_corrupta = false;
 
 static bool es_notificacion_memory(t_opcode opcode)
+
 {
     return opcode == NUEVA_MEMORIA_DISPONIBLE || opcode == MEMORIA_CORRUPTA;
 }
 
 static void marcar_notificacion_memory(t_opcode opcode)
 {
+    pthread_mutex_lock(&mutex_notificaciones_memory);
+
     switch (opcode) {
         case NUEVA_MEMORIA_DISPONIBLE:
             log_info(loggerScheduler, "Kernel Memory notificó NUEVA_MEMORIA_DISPONIBLE");
@@ -29,6 +36,8 @@ static void marcar_notificacion_memory(t_opcode opcode)
         default:
             break;
     }
+
+    pthread_mutex_unlock(&mutex_notificaciones_memory);
 }
 
 static t_paquete* recibir_respuesta_memory(t_opcode esperado)
@@ -56,16 +65,85 @@ static t_paquete* recibir_respuesta_memory(t_opcode esperado)
 
 static void procesar_notificaciones_memory_pendientes(void)
 {
+    bool procesar_memoria_corrupta = false;
+    bool procesar_nueva_memoria = false;
+
+    pthread_mutex_lock(&mutex_notificaciones_memory);
+
     if (pendiente_memoria_corrupta) {
         pendiente_memoria_corrupta = false;
-        finalizar_todos_los_procesos_por_bsod();
-        return;
+        procesar_memoria_corrupta = true;
     }
 
     if (pendiente_nueva_memoria) {
         pendiente_nueva_memoria = false;
+        procesar_nueva_memoria = true;
+    }
+
+    pthread_mutex_unlock(&mutex_notificaciones_memory);
+
+    if (procesar_memoria_corrupta) {
+        finalizar_todos_los_procesos_por_bsod();
+        return;
+    }
+
+    if (procesar_nueva_memoria) {
         intentar_desuspender_procesos();
     }
+}
+
+void* escuchar_notificaciones_memory(void* arg)
+{
+    (void) arg;
+
+    while (1) {
+        /*
+         * Intentamos tomar el mutex de memoria.
+         * Si otro hilo está esperando una respuesta de Memory, no tocamos el socket.
+         */
+        if (pthread_mutex_trylock(&mutex_memoria) == 0) {
+
+            fd_set read_fds;
+            FD_ZERO(&read_fds);
+            FD_SET(socket_memoria, &read_fds);
+
+            struct timeval timeout;
+            timeout.tv_sec = 0;
+            timeout.tv_usec = 0;
+
+            int listo = select(socket_memoria + 1, &read_fds, NULL, NULL, &timeout);
+
+            if (listo > 0 && FD_ISSET(socket_memoria, &read_fds)) {
+                t_paquete* paquete = recibir_paquete(socket_memoria);
+
+                if (paquete == NULL) {
+                    log_error(loggerScheduler, "Kernel Memory se desconectó mientras se escuchaban notificaciones");
+                    pthread_mutex_unlock(&mutex_memoria);
+                    return NULL;
+                }
+
+                if (es_notificacion_memory(paquete->opcode)) {
+                    marcar_notificacion_memory(paquete->opcode);
+                } else {
+                    log_warning(
+                        loggerScheduler,
+                        "Se recibió un opcode inesperado desde Memory fuera de una respuesta: %d",
+                        paquete->opcode
+                    );
+                }
+
+                eliminar_paquete(paquete);
+            }
+
+            pthread_mutex_unlock(&mutex_memoria);
+
+            procesar_notificaciones_memory_pendientes();
+        }
+
+        usleep(100 * 1000); // 100 ms
+    }
+
+    return NULL;
 }
 
 static bool manejar_compactacion_completa(void)

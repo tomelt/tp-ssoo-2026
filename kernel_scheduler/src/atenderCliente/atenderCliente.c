@@ -250,7 +250,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             t_io* io = buscar_io_por_tipo("STDOUT");
 
             if (io == NULL) {
-                finalizar_por_io_inexistente(cpu, proceso, "SLEEP", logger);
+                finalizar_por_io_inexistente(cpu, proceso, "STDOUT", logger);
                 break;
             }
 
