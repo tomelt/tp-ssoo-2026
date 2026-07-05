@@ -125,7 +125,7 @@ void finalizar_io(t_io* io, t_paquete* paquete){
     }
     else if (proceso->pcb.estado == SUSP_BLOCK) {
         cambiar_estado(proceso, SUSP_READY);
-        monitor_list_add(monitor_susp_ready, proceso);
+        agregar_a_susp_ready_ordenado(proceso);
         log_info(loggerScheduler, "## (%d) finalizó IO y pasa a SUSP_READY", proceso->pcb.pid);
         intentar_desuspender_procesos();
     }

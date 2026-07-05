@@ -75,6 +75,8 @@ typedef struct
     uint32_t tiempo_sleep_io;          // para SLEEP.
     uint32_t direccion_logica_io;   // para STDIN y STDOUT.
     uint32_t tamanio_io;            // para STDIN y STDOUT.
+    
+    uint64_t timestamp_suspension;
 } t_proceso;
 
 /* ===== IO ===== */

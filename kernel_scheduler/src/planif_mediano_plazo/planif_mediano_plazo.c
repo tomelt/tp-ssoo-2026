@@ -3,6 +3,8 @@
 #include "../memory_kernel/memory_kernel.h"
 #include "../planif_largo_plazo/planif_largo_plazo.h"
 #include <unistd.h>
+#include <commons/temporal.h>
+#include <time.h>
 
 void iniciar_timer_suspension(t_proceso* proceso)
 {
@@ -26,6 +28,8 @@ void* hilo_timer_suspension(void* arg)
             list_remove_element(monitor_bloq->list, proceso);
             pthread_mutex_unlock(&monitor_bloq->mutex);
 
+            proceso->timestamp_suspension = time(NULL);
+
             cambiar_estado(proceso, SUSP_BLOCK);
 
             log_info(
@@ -39,17 +43,45 @@ void* hilo_timer_suspension(void* arg)
     return NULL;
 }
 
+static bool comparar_susp_ready(void* a, void* b)
+{
+    t_proceso* pa = (t_proceso*) a;
+    t_proceso* pb = (t_proceso*) b;
+
+    if (pa->prioridad != pb->prioridad) {
+        return pa->prioridad < pb->prioridad;
+    }
+
+    return pa->timestamp_suspension < pb->timestamp_suspension;
+}
+
+void agregar_a_susp_ready_ordenado(t_proceso* proceso)
+{
+    monitor_list_add_sorted(monitor_susp_ready, proceso, comparar_susp_ready);
+}
+
 void intentar_desuspender_procesos(void)
 {
-    while (!monitor_list_is_empty(monitor_susp_ready)) {
-        t_proceso* proceso = monitor_list_remove(monitor_susp_ready, 0);
+    while (1) {
+        pthread_mutex_lock(&monitor_susp_ready->mutex);
+
+        if (list_is_empty(monitor_susp_ready->list)) {
+            pthread_mutex_unlock(&monitor_susp_ready->mutex);
+            return;
+        }
+
+        list_sort(monitor_susp_ready->list, comparar_susp_ready);
+
+        t_proceso* proceso = list_remove(monitor_susp_ready->list, 0);
+
+        pthread_mutex_unlock(&monitor_susp_ready->mutex);
 
         bool ok = pedir_desuspension_a_memory(proceso);
 
         if (ok) {
             mover_a_ready(proceso);
         } else {
-            monitor_list_add(monitor_susp_ready, proceso);
+            agregar_a_susp_ready_ordenado(proceso);
             break;
         }
     }

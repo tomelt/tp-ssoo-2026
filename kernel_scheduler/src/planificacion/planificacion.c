@@ -187,6 +187,7 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
     proceso->tiempo_sleep_io = 0;
     proceso->direccion_logica_io = 0;
     proceso->tamanio_io = 0;
+    proceso->timestamp_suspension = 0;
     return proceso;
 }
 
