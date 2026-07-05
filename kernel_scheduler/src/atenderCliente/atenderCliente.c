@@ -309,7 +309,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
             bool ok = enviar_eliminar_segmento_a_memory(pid, id_segmento);
 
-            t_paquete* respuesta = crear_paquete(ok ? MEM_ALLOC_OK : MEM_ALLOC_ERROR);
+            t_paquete* respuesta = crear_paquete(ok ? MEM_FREE_OK : MEM_FREE_ERROR);
             adherir_buffer(respuesta, 0);
             enviar_paquete(respuesta, cpu->fd_dispatch);
             break;

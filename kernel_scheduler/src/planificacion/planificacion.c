@@ -434,6 +434,42 @@ t_mutex_so* buscar_mutex_por_nombre(char* nombre) {
     return encontrado;
 }
 
+static void finalizar_proceso_por_error_mutex(t_cpu* cpu, char* nombre_mutex, char* operacion)
+{
+    pthread_mutex_lock(&cpu->mutex);
+    t_proceso* proceso = cpu->proceso_actual;
+    cpu->proceso_actual = NULL;
+    pthread_mutex_unlock(&cpu->mutex);
+
+    if (proceso == NULL) {
+        log_error(loggerScheduler,
+                  "%s: mutex '%s' no existe y la CPU %d no tenía proceso actual",
+                  operacion,
+                  nombre_mutex,
+                  cpu->id);
+
+        t_paquete* respuesta = crear_paquete(MUTEX_BLOQUEADO);
+        adherir_buffer(respuesta, 0);
+        enviar_paquete(respuesta, cpu->fd_dispatch);
+        sem_post(&sem_cpu_disponible);
+        return;
+    }
+
+    log_error(loggerScheduler,
+              "%s: mutex '%s' no existe. Finalizo PID %d",
+              operacion,
+              nombre_mutex,
+              proceso->pcb.pid);
+
+    mover_a_exit_con_motivo(proceso, "MUTEX_INEXISTENTE");
+
+    t_paquete* respuesta = crear_paquete(MUTEX_BLOQUEADO);
+    adherir_buffer(respuesta, 0);
+    enviar_paquete(respuesta, cpu->fd_dispatch);
+
+    sem_post(&sem_cpu_disponible);
+}
+
 void mutex_create(char* nombre, t_cpu* cpu) {
     // Si ya existe no lo recreamos
     if (buscar_mutex_por_nombre(nombre) != NULL) {
@@ -461,7 +497,7 @@ void mutex_create(char* nombre, t_cpu* cpu) {
 void mutex_lock(char* nombre, t_cpu* cpu) {
     t_mutex_so* m = buscar_mutex_por_nombre(nombre);
     if (m == NULL) {
-        log_error(loggerScheduler, "MUTEX_LOCK: mutex '%s' no existe", nombre);
+        finalizar_proceso_por_error_mutex(cpu, nombre, "MUTEX_LOCK");
         return;
     }
 
@@ -521,11 +557,23 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
 void mutex_unlock(char* nombre, t_cpu* cpu) {
     t_mutex_so* m = buscar_mutex_por_nombre(nombre);
     if (m == NULL) {
-        log_error(loggerScheduler, "MUTEX_UNLOCK: mutex '%s' no existe", nombre);
+        finalizar_proceso_por_error_mutex(cpu, nombre, "MUTEX_UNLOCK");
         return;
     }
 
     pthread_mutex_lock(&m->mutex);
+
+    if (m->duenio != cpu->proceso_actual) {
+        pthread_mutex_unlock(&m->mutex);
+
+        log_error(loggerScheduler,
+                "MUTEX_UNLOCK: PID %d intentó liberar el mutex %s pero no era el dueño",
+                cpu->proceso_actual ? cpu->proceso_actual->pcb.pid : -1,
+                nombre);
+
+        finalizar_proceso_por_error_mutex(cpu, nombre, "MUTEX_UNLOCK_SIN_PERMISO");
+        return;
+    }
 
     log_info(loggerScheduler, "## (%d) Libera el Mutex %s",
              cpu->proceso_actual->pcb.pid, nombre);

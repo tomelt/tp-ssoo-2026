@@ -50,14 +50,23 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
                 log_error(logger, "Se perdio la conexion con Kernel Scheduler tras syscall sincronica");
                 return;
             }
-            bool debe_liberar = (respuesta->opcode == MUTEX_BLOQUEADO);
+
+            bool debe_liberar =
+                respuesta->opcode == MUTEX_BLOQUEADO ||
+                respuesta->opcode == MEM_ALLOC_ERROR ||
+                respuesta->opcode == MEM_FREE_ERROR;
+
+            bool memoria_ok =
+                respuesta->opcode == MEM_ALLOC_OK ||
+                respuesta->opcode == MEM_FREE_OK;
+
             eliminar_paquete(respuesta);
 
             if (debe_liberar) {
                 return;
             }
 
-            if (tipo_instr == OP_MEM_ALLOC || tipo_instr == OP_MEM_FREE) {
+            if (memoria_ok && (tipo_instr == OP_MEM_ALLOC || tipo_instr == OP_MEM_FREE)) {
                 refrescar_tabla_segmentos(socket_memoria, pid, contexto);
             }
 
@@ -83,10 +92,31 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
 
         if (hay_interrupcion(socket_interrupt)) {
             t_paquete* interrupcion = recibir_paquete(socket_interrupt);
+
+            if (interrupcion == NULL) {
+                log_error(logger, "Se perdió la conexión con Kernel Scheduler por socket interrupt");
+                return;
+            }
+
             log_info(logger, "## Interrupción recibida");
+
             actualizar_contexto(socket_memoria, pid, registros);
 
-            t_paquete* paquete = crear_paquete(CPU_FIN_QUANTUM);
+            t_opcode respuesta_opcode;
+
+            switch (interrupcion->opcode) {
+                case INTERRUPCION_PRIORIDAD:
+                    respuesta_opcode = CPU_DESALOJO_PRIORIDAD;
+                    break;
+
+                case INTERRUPCION_FIN_QUANTUM:
+                case INICIAR_COMPACTACION:
+                default:
+                    respuesta_opcode = CPU_FIN_QUANTUM;
+                    break;
+            }
+
+            t_paquete* paquete = crear_paquete(respuesta_opcode);
             adherir_buffer(paquete, sizeof(uint32_t) * 2);
             buffer_agregar_uint32(paquete->buffer, pid);
             buffer_agregar_uint32(paquete->buffer, registros->pc);

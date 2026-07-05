@@ -107,6 +107,8 @@ typedef enum {
     MEM_FREE_OP,
     MEM_ALLOC_OK,
     MEM_ALLOC_ERROR,
+    MEM_FREE_OK,
+    MEM_FREE_ERROR,
     MUTEX_LOCK_OP,
     MUTEX_UNLOCK_OP,
     MUTEX_OK,
