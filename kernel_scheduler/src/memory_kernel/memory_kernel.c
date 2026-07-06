@@ -146,7 +146,7 @@ void* escuchar_notificaciones_memory(void* arg)
     return NULL;
 }
 
-static bool manejar_compactacion_completa(void)
+static bool manejar_compactacion_completa(t_cpu* cpu_solicitante)
 {
     pthread_mutex_lock(&mutex_compactacion);
     compactacion_en_progreso = true;
@@ -154,7 +154,7 @@ static bool manejar_compactacion_completa(void)
 
     log_info(loggerScheduler, "## Inicio de compactación");
 
-    int cantidad_cpus_a_desalojar = enviar_interrupcion_a_cpus_por_compactacion();
+    int cantidad_cpus_a_desalojar = enviar_interrupcion_a_cpus_por_compactacion(cpu_solicitante);
 
     for (int i = 0; i < cantidad_cpus_a_desalojar; i++) {
         sem_wait(&sem_desalojo_compactacion);
@@ -320,7 +320,7 @@ void pedir_fin_proceso_a_memory(uint32_t pid) {
     }
 }
 
-bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t tamanio)
+bool enviar_crear_segmento_a_memory(t_cpu* cpu_solicitante, uint32_t pid, uint32_t id_segmento, uint32_t tamanio)
 {
     pthread_mutex_lock(&mutex_memoria);
 
@@ -360,13 +360,13 @@ bool enviar_crear_segmento_a_memory(uint32_t pid, uint32_t id_segmento, uint32_t
                 pid
             );
 
-            if (manejar_compactacion_completa()) {
+           if (manejar_compactacion_completa(cpu_solicitante)) {
                 pthread_mutex_unlock(&mutex_memoria);
 
                 procesar_notificaciones_memory_pendientes();
                 intentar_desuspender_procesos();
 
-                return enviar_crear_segmento_a_memory(pid, id_segmento, tamanio);
+                return enviar_crear_segmento_a_memory(cpu_solicitante, pid, id_segmento, tamanio);
             }
 
             ok = false;

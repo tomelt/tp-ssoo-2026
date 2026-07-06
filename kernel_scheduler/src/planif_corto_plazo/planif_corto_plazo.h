@@ -46,7 +46,7 @@ void desalojar_proceso_cpu(t_cpu* cpu); // sirve para quantum o prioridad
 void enviar_interrupcion_fin_quantum(t_cpu* cpu);
 
 void mover_a_ready_principio_por_compactacion(t_proceso* proceso);
-int enviar_interrupcion_a_cpus_por_compactacion(void);
+int enviar_interrupcion_a_cpus_por_compactacion(t_cpu* cpu_excluida);
 void confirmar_cpu_liberada_por_compactacion(void);
 
 #endif

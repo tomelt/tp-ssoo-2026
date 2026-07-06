@@ -280,7 +280,7 @@ void liberar_cpu(t_cpu* cpu){
     sem_post(&sem_cpu_disponible);
 }
 
-int enviar_interrupcion_a_cpus_por_compactacion(void)
+int enviar_interrupcion_a_cpus_por_compactacion(t_cpu* cpu_excluida)
 {
     int cantidad_interrumpidas = 0;
 
@@ -289,11 +289,17 @@ int enviar_interrupcion_a_cpus_por_compactacion(void)
     for (int i = 0; i < list_size(monitor_cpus->list); i++) {
         t_cpu* cpu = list_get(monitor_cpus->list, i);
 
+        if (cpu == cpu_excluida) {
+            continue;
+        }
+
         pthread_mutex_lock(&cpu->mutex);
+
         bool esta_ejecutando =
             cpu->conectada &&
             cpu->fd_interrupt != -1 &&
             cpu->proceso_actual != NULL;
+
         pthread_mutex_unlock(&cpu->mutex);
 
         if (esta_ejecutando) {

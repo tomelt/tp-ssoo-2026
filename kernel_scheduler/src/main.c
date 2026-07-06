@@ -32,7 +32,7 @@ int main(int argc, char* argv[]) {
 	loggerScheduler = iniciarLog("kernel_scheduler.log", 
 								"LogKernelScheduler",
 								valoresScheduler.log_level);
-    log_info(loggerScheduler, "## Kernel Scheduler iniciado correctamente");
+    log_info(loggerScheduler, " Kernel Scheduler iniciado correctamente");
 
 
 	//INICIAR ESTRUCTURAS

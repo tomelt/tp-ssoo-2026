@@ -81,14 +81,14 @@ void atenderClienteScheduler(int socket, t_log* logger) {
 void responderCpuDispatch(t_paquete* paquete, int socket, t_log* logger)
 {
     uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
-    log_info(logger, "## CPU %u Dispatch conectada", idCpu);
+    log_info(logger, "CPU %u Dispatch conectada", idCpu);
     registrar_cpu_dispatch(idCpu, socket);
 }
 
 void responderCpuInterrupt(t_paquete* paquete, int socket, t_log* logger)
 {
     uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
-    log_info(logger, "## CPU %u Interrupt conectada", idCpu);
+    log_info(logger, "CPU %u Interrupt conectada", idCpu);
     registrar_cpu_interrupt(idCpu, socket);
 }
 
@@ -96,7 +96,7 @@ void responderIo(t_paquete* paquete, int socket, t_log* logger)
 {
     uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
     char* nombre = buffer_leer_string(paquete->buffer, tamanio);
-    log_info(logger, "## IO %s Conectada", nombre);
+    log_info(logger, "IO %s Conectada", nombre);
     registrar_io(nombre, socket);
     free(nombre);
 }
@@ -111,7 +111,7 @@ static void finalizar_por_io_inexistente(t_cpu* cpu, t_proceso* proceso, char* t
 
     log_error(
         logger,
-        "## (%d) solicitó IO %s pero no hay instancia conectada",
+        "(%d) solicitó IO %s pero no hay instancia conectada",
         proceso->pcb.pid,
         tipo_io
     );
@@ -184,7 +184,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
                 break;
             }
 
-            log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
 
             proceso->tiempo_sleep_io = tiempo_ms;
 
@@ -218,7 +218,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
                 break;
             }
 
-            log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso->pcb.pid);
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: STDIN", proceso->pcb.pid);
 
             proceso->direccion_logica_io = direccion_logica;
             proceso->tamanio_io = tamanio;
@@ -253,7 +253,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
                 break;
             }
 
-            log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pcb.pid);
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: STDOUT", proceso->pcb.pid);
 
             proceso->direccion_logica_io = direccion_logica;
             proceso->tamanio_io = tamanio;
@@ -280,7 +280,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
-                log_info(logger, "## (%d) - Solicitó syscall: EXIT", proceso->pcb.pid);
+                log_info(loggerScheduler, "## (%d) - Solicitó syscall: EXIT", proceso->pcb.pid);
                 mover_a_exit(proceso);
             }
 
@@ -295,12 +295,20 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
 
             uint32_t pid;
             pthread_mutex_lock(&cpu->mutex);
+
+            if (cpu->proceso_actual == NULL) {
+                pthread_mutex_unlock(&cpu->mutex);
+                log_error(loggerScheduler, "CPU %d solicitó MEM_ALLOC pero no tenía proceso actual", cpu->id);
+                sem_post(&sem_cpu_disponible);
+                break;
+            }
+
             pid = cpu->proceso_actual->pcb.pid;
             pthread_mutex_unlock(&cpu->mutex);
 
-            log_info(logger, "## (%d) - Solicitó syscall: MEM_ALLOC", pid);
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: MEM_ALLOC", pid);
 
-            bool ok = enviar_crear_segmento_a_memory(pid, id_segmento, tamanio);
+            bool ok = enviar_crear_segmento_a_memory(cpu, pid, id_segmento, tamanio);
 
             t_paquete* respuesta = crear_paquete(ok ? MEM_ALLOC_OK : MEM_ALLOC_ERROR);
             adherir_buffer(respuesta, 0);
@@ -316,7 +324,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pid = cpu->proceso_actual->pcb.pid;
             pthread_mutex_unlock(&cpu->mutex);
 
-            log_info(logger, "## (%d) - Solicitó syscall: MEM_FREE", pid);
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: MEM_FREE", pid);
 
             bool ok = enviar_eliminar_segmento_a_memory(pid, id_segmento);
 
@@ -336,8 +344,11 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
-                log_info(logger, "## (%d) - Solicitó syscall: SEG_FAULT", proceso->pcb.pid);
-                mover_a_exit_con_motivo(proceso, "SEGMENTATION_FAULT");
+                log_debug(loggerScheduler,
+                        "(%d) CPU informó SEG_FAULT",
+                        proceso->pcb.pid);
+
+                mover_a_exit_con_motivo(proceso, "SEG_FAULT");
             }
 
             sem_post(&sem_cpu_disponible);
@@ -356,7 +367,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
-                log_info(logger, "## (%d) - Solicitó syscall: INIT_PROC", proceso->pcb.pid);
+                log_info(loggerScheduler, "## (%d) - Solicitó syscall: INIT_PROC", proceso->pcb.pid);
             }
 
             t_proceso* nuevo = crear_proceso(prioridad, path);
@@ -376,7 +387,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             uint32_t tam = buffer_leer_uint32(paquete->buffer);
             char* nombre = buffer_leer_string(paquete->buffer, tam);
 
-            log_info(logger, "## (%d) - Solicitó syscall: MUTEX_CREATE",
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: MUTEX_CREATE",
                      cpu->proceso_actual->pcb.pid);
 
             mutex_create(nombre, cpu);
@@ -388,7 +399,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             uint32_t tam = buffer_leer_uint32(paquete->buffer);
             char* nombre = buffer_leer_string(paquete->buffer, tam);
 
-            log_info(logger, "## (%d) - Solicitó syscall: MUTEX_LOCK",
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: MUTEX_LOCK",
                      cpu->proceso_actual->pcb.pid);
 
             mutex_lock(nombre, cpu);
@@ -400,7 +411,7 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             uint32_t tam = buffer_leer_uint32(paquete->buffer);
             char* nombre = buffer_leer_string(paquete->buffer, tam);
 
-            log_info(logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK",
+            log_info(loggerScheduler, "## (%d) - Solicitó syscall: MUTEX_UNLOCK",
                      cpu->proceso_actual->pcb.pid);
 
             mutex_unlock(nombre, cpu);

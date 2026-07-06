@@ -276,7 +276,7 @@ void registrar_io(char* nombre_io, int socket_io)
         log_error(loggerScheduler, "Tipo de IO invalido");
     }
 
-    log_info(loggerScheduler, "## IO %s registrada", nombre_io);
+    log_info(loggerScheduler, "IO %s registrada", nombre_io);
 }
 
 
@@ -578,9 +578,9 @@ static void despertar_proceso_que_toma_mutex(t_proceso* proceso, char* nombre_mu
         mover_a_ready(proceso);
 
         log_info(loggerScheduler,
-                 "## (%d) Toma el Mutex %s",
-                 proceso->pcb.pid,
-                 nombre_mutex);
+            "## (%d) Toma el Mutex %s",
+            proceso->pcb.pid,
+            nombre_mutex);
         return;
     }
 
@@ -591,9 +591,9 @@ static void despertar_proceso_que_toma_mutex(t_proceso* proceso, char* nombre_mu
         agregar_a_susp_ready_ordenado(proceso);
 
         log_info(loggerScheduler,
-                 "## (%d) Toma el Mutex %s y pasa a SUSP_READY",
-                 proceso->pcb.pid,
-                 nombre_mutex);
+                    "## (%d) Toma el Mutex %s",
+                    proceso->pcb.pid,
+                    nombre_mutex);
 
         intentar_desuspender_procesos();
         return;
@@ -677,7 +677,7 @@ void mutex_create(char* nombre, t_cpu* cpu) {
 
         monitor_list_add(monitor_mutexes, m);
 
-        log_info(loggerScheduler, "## Mutex '%s' creado", nombre);
+        log_info(loggerScheduler, "Mutex '%s' creado", nombre);
     }
 
     t_paquete* respuesta = crear_paquete(MUTEX_OK);
@@ -734,7 +734,7 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
         monitor_list_add(monitor_bloq, proceso);
         iniciar_timer_suspension(proceso);
 
-        log_info(loggerScheduler, "## (%d) Bloqueado esperando Mutex %s",
+        log_info(loggerScheduler, "(%d) Bloqueado esperando Mutex %s",
                 proceso->pcb.pid, nombre);
 
         // Avisarle a la CPU que el proceso fue bloqueado 
