@@ -90,8 +90,11 @@ void atender_stdin(int socket, t_log* logger, t_paquete* paquete)
 void atender_stdout(int socket, t_log* logger, t_paquete* paquete)
 {
     uint32_t pid = buffer_leer_uint32(paquete->buffer);
-    uint32_t longitud = buffer_leer_uint32(paquete->buffer);
-    char* contenido = buffer_leer_string(paquete->buffer, longitud);
+    uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
+
+    char* contenido = malloc(tamanio + 1);
+    leer_de_buffer(paquete->buffer, contenido, tamanio);
+    contenido[tamanio] = '\0';
 
     log_info(logger, "## PID: %u - Inicio de IO", pid);
     log_info(logger, "## PID: %u - %s", pid, contenido);

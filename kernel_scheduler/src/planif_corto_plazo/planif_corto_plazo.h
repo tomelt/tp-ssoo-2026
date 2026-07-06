@@ -21,7 +21,9 @@ extern char** algoritmos_colas_cmn; // QUEUES_ALGORITHMS del config
 extern uint32_t cantidad_colas_cmn; // cantidad de colas CMN
 extern bool desalojo_entre_colas_cmn; // QUEUE_PREEMPTION TRUE/FALSE
 
-
+extern pthread_mutex_t mutex_compactacion;
+extern sem_t sem_desalojo_compactacion;
+extern bool compactacion_en_progreso;
 
 void iniciar_planif_corto_plazo();
 void* hilo_fn_corto_plazo(void* arg);
@@ -42,5 +44,9 @@ void* hilo_timer_quantum(void* arg);
 
 void desalojar_proceso_cpu(t_cpu* cpu); // sirve para quantum o prioridad
 void enviar_interrupcion_fin_quantum(t_cpu* cpu);
+
+void mover_a_ready_principio_por_compactacion(t_proceso* proceso);
+int enviar_interrupcion_a_cpus_por_compactacion(t_cpu* cpu_excluida);
+void confirmar_cpu_liberada_por_compactacion(void);
 
 #endif

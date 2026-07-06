@@ -43,3 +43,20 @@ void inicializar_bitmap_swap(uint32_t block_size, uint32_t swap_size) {
     
     bitmap_swap = bitarray_create_with_mode(swap_bitarray_data, bytes_bitarray, LSB_FIRST);
 }
+
+bool socket_pertenece_a_memory_stick(int socket)
+{
+    if (sticks_conectados == NULL) {
+        return false;
+    }
+
+    for (int i = 0; i < list_size(sticks_conectados); i++) {
+        t_mem_stick* stick = list_get(sticks_conectados, i);
+
+        if (stick != NULL && stick->socket == socket) {
+            return true;
+        }
+    }
+
+    return false;
+}

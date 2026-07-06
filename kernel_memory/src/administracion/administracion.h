@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <stdbool.h>
 
 typedef struct {
     int socket;
@@ -31,5 +32,6 @@ extern int socket_scheduler;
 void iniciar_estructuras_administracion();
 void registrar_memory_stick(int socket, uint32_t tamanio);
 void inicializar_bitmap_swap(uint32_t block_size, uint32_t swap_size);
+bool socket_pertenece_a_memory_stick(int socket);
 
 #endif

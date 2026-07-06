@@ -11,7 +11,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-void suspender_proceso(uint32_t, t_log*);
+bool suspender_proceso(uint32_t, t_log*);
 bool des_suspender_proceso(uint32_t, t_log*); 
+void liberar_swap_de_proceso(uint32_t, t_log*);
 
 #endif

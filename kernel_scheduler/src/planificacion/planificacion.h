@@ -24,6 +24,8 @@ extern t_log *loggerScheduler;
 extern t_monitor_queue* monitor_new;
 extern t_monitor_list*  monitor_ready;
 extern t_monitor_list*  monitor_bloq;
+extern t_monitor_list* monitor_susp_ready;
+extern t_monitor_list*  monitor_susp_block;
 extern t_monitor_list*  monitor_exit;
 extern t_monitor_list*  monitor_cpus;
 
@@ -49,6 +51,8 @@ typedef enum
     READY,
     EXEC,
     BLOCK,
+    SUSP_BLOCK,
+    SUSP_READY,
     EXIT,
     CANTIDAD_ESTADOS
 } t_estado_proceso;
@@ -72,6 +76,8 @@ typedef struct
     uint32_t tiempo_sleep_io;          // para SLEEP.
     uint32_t direccion_logica_io;   // para STDIN y STDOUT.
     uint32_t tamanio_io;            // para STDIN y STDOUT.
+    
+    uint64_t timestamp_suspension;
 } t_proceso;
 
 /* ===== IO ===== */
@@ -124,6 +130,7 @@ t_mutex_so* buscar_mutex_por_nombre(char* nombre);
 void        mutex_create(char* nombre, t_cpu* cpu);
 void        mutex_lock  (char* nombre, t_cpu* cpu);
 void        mutex_unlock(char* nombre, t_cpu* cpu);
+void liberar_mutexes_de_proceso(t_proceso* proceso);
 
 
 
@@ -154,6 +161,7 @@ void registrar_cpu_interrupt(uint32_t id_cpu, int socket_interrupt);
 t_cpu *buscar_cpu_por_socket_dispatch(int socket_dispatch);
 t_cpu* buscar_cpu_por_id(uint32_t id_cpu);
 t_cpu* crear_cpu(uint32_t id_cpu);
+void manejar_desconexion_cpu_por_socket(int socket);
 
 
 /* ===== IO ===== */
@@ -162,5 +170,6 @@ t_io *buscar_io_por_socket(int socket_io);
 t_io* buscar_io_por_tipo(char* tipo);
 t_io* crear_io(char* nombre_io, int socket_io);
 void destruir_io(t_io* io);
+void manejar_desconexion_io_por_socket(int socket_io);
 
 #endif

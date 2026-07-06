@@ -4,9 +4,16 @@ extern int socket_scheduler;
 
 void disparar_bsod(t_log* logger) {
     log_error(logger, "BSOD: Un Memory Stick se ha desconectado. Memoria corrupta.");
+
+    if (socket_scheduler == -1) {
+        log_error(logger,
+                  "No se pudo notificar MEMORIA_CORRUPTA porque Kernel Scheduler no está conectado");
+        return;
+    }
+
     t_paquete* abort_paquete = crear_paquete(MEMORIA_CORRUPTA);
     adherir_buffer(abort_paquete, 0);
-    enviar_paquete(abort_paquete, socket_scheduler); 
+    enviar_paquete(abort_paquete, socket_scheduler);
 }
 
 bool rw_fisica(uint32_t dir_fisica, uint32_t tamanio, void* buffer_datos, bool es_escritura, t_log* logger) {

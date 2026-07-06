@@ -1,4 +1,5 @@
 #include "handlersMemoria.h"
+#include <contexto/contexto.h>
 
 void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
@@ -7,11 +8,26 @@ void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
 
     char* path_absoluto = string_from_format("%s/%s", valoresMemory.sctriptsBasePath, path_relativo);
 
+    bool instrucciones_ok = crear_proceso(pid, path_absoluto);
+
+    if (!instrucciones_ok) {
+        log_error(logger,
+                "No se pudo crear el proceso PID %d porque no se cargaron sus instrucciones",
+                pid);
+
+        free(path_relativo);
+        free(path_absoluto);
+
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    }
+
     crear_contexto(pid);
-    crear_proceso(pid, path_absoluto);
-    
+
     log_info(logger, "## PID: %d - Proceso Creado", pid);
-    
+
     free(path_relativo);
     free(path_absoluto);
 
@@ -101,6 +117,167 @@ void handle_memoria_libre(int socket_cliente) {
     enviar_paquete(resp, socket_cliente);
 }
 
+static bool traducir_logica_a_fisica_memory(
+    uint32_t pid,
+    uint32_t direccion_logica,
+    uint32_t tamanio,
+    uint32_t* direccion_fisica
+) {
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        return false;
+    }
+
+    uint32_t id_segmento = direccion_logica / valoresMemory.segmentMaxSize;
+    uint32_t desplazamiento = direccion_logica % valoresMemory.segmentMaxSize;
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* segmento = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        if (segmento->id == id_segmento) {
+            uint32_t tamanio_segmento = segmento->limite - segmento->base;
+
+            if (desplazamiento + tamanio > tamanio_segmento) {
+                return false;
+            }
+
+            *direccion_fisica = segmento->base + desplazamiento;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void handle_lectura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* logger)
+{
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t direccion_logica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    uint32_t direccion_fisica = 0;
+
+    bool traduccion_ok = traducir_logica_a_fisica_memory(
+        pid,
+        direccion_logica,
+        tamanio,
+        &direccion_fisica
+    );
+
+    if (!traduccion_ok) {
+        log_error(
+            logger,
+            "## PID: %d - Error al traducir lectura lógica. DL: %d - Tamaño: %d",
+            pid,
+            direccion_logica,
+            tamanio
+        );
+
+        t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    }
+
+    void* datos_leidos = malloc(tamanio);
+
+    bool ok = rw_fisica(
+        direccion_fisica,
+        tamanio,
+        datos_leidos,
+        false,
+        logger
+    );
+
+    if (ok) {
+        log_info(
+            logger,
+            "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            direccion_fisica,
+            tamanio
+        );
+
+        t_paquete* resp = crear_paquete(LECTURA_OK);
+        adherir_buffer(resp, tamanio);
+        agregar_a_buffer(resp->buffer, datos_leidos, tamanio);
+        enviar_paquete(resp, socket_cliente);
+    }
+    else {
+        t_paquete* resp = crear_paquete(LECTURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+
+    free(datos_leidos);
+}
+
+void handle_escritura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* logger)
+{
+    uint32_t pid = buffer_leer_uint32(buffer);
+    uint32_t direccion_logica = buffer_leer_uint32(buffer);
+    uint32_t tamanio = buffer_leer_uint32(buffer);
+
+    void* datos_a_escribir = malloc(tamanio);
+    leer_de_buffer(buffer, datos_a_escribir, tamanio);
+
+    uint32_t direccion_fisica = 0;
+
+    bool traduccion_ok = traducir_logica_a_fisica_memory(
+        pid,
+        direccion_logica,
+        tamanio,
+        &direccion_fisica
+    );
+
+    if (!traduccion_ok) {
+        log_error(
+            logger,
+            "## PID: %d - Error al traducir escritura lógica. DL: %d - Tamaño: %d",
+            pid,
+            direccion_logica,
+            tamanio
+        );
+
+        free(datos_a_escribir);
+
+        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    }
+
+    bool ok = rw_fisica(
+        direccion_fisica,
+        tamanio,
+        datos_a_escribir,
+        true,
+        logger
+    );
+
+    if (ok) {
+        log_info(
+            logger,
+            "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d",
+            pid,
+            direccion_fisica,
+            tamanio
+        );
+
+        t_paquete* resp = crear_paquete(ESCRITURA_OK);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+    else {
+        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+    }
+
+    free(datos_a_escribir);
+}
+
 void handle_lectura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t dir_fisica = buffer_leer_uint32(buffer);
@@ -152,7 +329,18 @@ void handle_crear_segmento(int socket_cliente, t_buffer* buffer, t_log* logger) 
     uint32_t tamanio = buffer_leer_uint32(buffer);
 
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
-    if (!ctx) return; 
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        log_error(logger,
+                "## PID: %d - Error al crear segmento %d: no existe contexto",
+                pid,
+                id_segmento);
+
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
+    } 
 
     t_hueco* hueco = buscar_hueco(tamanio);
 
@@ -196,23 +384,53 @@ void handle_eliminar_segmento(int socket_cliente, t_buffer* buffer, t_log* logge
     uint32_t id_segmento = buffer_leer_uint32(buffer);
 
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
-    
-    bool por_id(void* elemento) {
-        return ((t_segmento*)elemento)->id == id_segmento;
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        log_error(logger,
+                  "## PID: %d - Error al eliminar segmento %d: no existe contexto",
+                  pid,
+                  id_segmento);
+
+        t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
+        adherir_buffer(resp, 0);
+        enviar_paquete(resp, socket_cliente);
+        return;
     }
-    
-    t_segmento* seg = list_remove_by_condition(ctx->tabla_segmentos->segmentos, por_id);
-    
+
+    t_segmento* seg = NULL;
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* actual = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        if (actual->id == id_segmento) {
+            seg = list_remove(ctx->tabla_segmentos->segmentos, i);
+            break;
+        }
+    }
+
     if (seg != NULL) {
-        agregar_hueco_libre(seg->base, seg->limite);
-        log_info(logger, "## PID: %d - Segmento %d Eliminado (Base: %d, Límite: %d)", pid, id_segmento, seg->base, seg->limite);
+        if (seg->limite > seg->base) {
+            agregar_hueco_libre(seg->base, seg->limite);
+        }
+
+        log_info(logger,
+                "## PID: %d - Segmento %d Eliminado (Base: %d, Límite: %d)",
+                pid,
+                id_segmento,
+                seg->base,
+                seg->limite);
+
         free(seg);
-        
+
         t_paquete* resp = crear_paquete(SEGMENTO_ELIMINADO_OK);
         adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
     } else {
-        log_error(logger, "## PID: %d - Error: Intentó eliminar segmento %d que no existe", pid, id_segmento);
+        log_error(logger,
+                "## PID: %d - Error: Intentó eliminar segmento %d que no existe",
+                pid,
+                id_segmento);
+
         t_paquete* resp = crear_paquete(SEGMENTO_ERROR);
         adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
@@ -221,11 +439,19 @@ void handle_eliminar_segmento(int socket_cliente, t_buffer* buffer, t_log* logge
 
 void handle_suspender_proceso(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
-    
-    suspender_proceso(pid, logger);
-    log_info(logger, "## Proceso PID: %d Suspendido", pid);
-    
-    t_paquete* resp = crear_paquete(PROCESO_SUSPENDIDO_OK);
+
+    bool ok = suspender_proceso(pid, logger);
+
+    t_paquete* resp;
+
+    if (ok) {
+        log_info(logger, "## Proceso PID: %d Suspendido", pid);
+        resp = crear_paquete(PROCESO_SUSPENDIDO_OK);
+    } else {
+        log_error(logger, "## Proceso PID: %d no se pudo suspender", pid);
+        resp = crear_paquete(PROCESO_SUSPENDIDO_ERROR);
+    }
+
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
 }
@@ -253,20 +479,29 @@ void handle_finalizar_proceso(int socket_cliente, t_buffer* buffer, t_log* logge
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
 
     if (ctx != NULL) {
+      
+        liberar_swap_de_proceso(pid, logger);
+
         for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
             t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+
             if (seg->limite > seg->base) {
                 agregar_hueco_libre(seg->base, seg->limite);
             }
         }
-        
+
         eliminar_contexto(pid);
-        
         eliminar_instrucciones(pid);
 
-        log_info(logger, "## PID: %d - Proceso Finalizado. Estructuras y memoria liberadas.", pid);
+        log_info(logger,
+                 "## PID: %d - Proceso Finalizado. Estructuras, memoria y SWAP liberados.",
+                 pid);
+    } else {
+        log_warning(logger,
+                    "Se pidió finalizar PID %d pero no existe contexto en Kernel Memory",
+                    pid);
     }
-    
+
     t_paquete* resp = crear_paquete(PROCESO_FINALIZADO_OK);
     adherir_buffer(resp, 0);
     enviar_paquete(resp, socket_cliente);
