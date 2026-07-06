@@ -93,8 +93,6 @@ void ejecutar_compactacion(t_log* logger) {
         }
     }
     
-    list_destroy(todos_los_contextos);
-    
     list_sort(todos_los_segmentos, comparar_segmentos_por_base);
     
     void* buffer_memoria = malloc(tamanio_total_memoria);

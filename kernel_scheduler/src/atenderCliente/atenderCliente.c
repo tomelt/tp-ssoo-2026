@@ -344,6 +344,11 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             pthread_mutex_unlock(&cpu->mutex);
 
             if (proceso != NULL) {
+                if (proceso->pcb.pid != pid) {
+                    log_warning(loggerScheduler, 
+                                "Desincronización: CPU reportó SEG_FAULT del PID %d, pero tenía asignado el PID %d", 
+                                pid, proceso->pcb.pid);
+                }
                 log_debug(loggerScheduler,
                         "(%d) CPU informó SEG_FAULT",
                         proceso->pcb.pid);

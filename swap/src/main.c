@@ -39,9 +39,7 @@ int main(int argc,char* argv[]){
     mandarHandshakeSWAP(socketKernelMemory, loggerSwap, valoresSwap.blockSize, valoresSwap.swapFileSize);
     log_info(loggerSwap, "## Conectado a Kernel Memory");
 
-    while(1){
-        atenderKernelMemory(socketKernelMemory, loggerSwap);
-    }
+    atenderKernelMemory(socketKernelMemory, loggerSwap);
 
     destruir_swap();
     log_destroy(loggerSwap);

@@ -56,6 +56,7 @@ static t_paquete* recibir_respuesta_memory(t_opcode esperado)
 
         if (es_notificacion_memory(respuesta->opcode)) {
             marcar_notificacion_memory(respuesta->opcode);
+            eliminar_paquete(respuesta);
             continue;
         }
 
@@ -172,6 +173,10 @@ static bool manejar_compactacion_completa(t_cpu* cpu_solicitante)
         log_error(loggerScheduler, "Kernel Memory no confirmó COMPACTACION_FINALIZADA");
     }
 
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
+    }
+
     pthread_mutex_lock(&mutex_compactacion);
     compactacion_en_progreso = false;
     pthread_mutex_unlock(&mutex_compactacion);
@@ -210,6 +215,10 @@ bool enviar_crear_proceso_a_memory(int socket_memoria, t_proceso* proceso)
                   proceso->pcb.pid);
     }
 
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
+    }
+
     pthread_mutex_unlock(&mutex_memoria);
 
     procesar_notificaciones_memory_pendientes();
@@ -240,6 +249,7 @@ char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tam
 
     if (respuesta->opcode != LECTURA_OK) {
         log_error(loggerScheduler, "Kernel Memory respondió error en LEER_MEMORIA_LOGICA. Opcode: %d", respuesta->opcode);
+        eliminar_paquete(respuesta);
         pthread_mutex_unlock(&mutex_memoria);
         procesar_notificaciones_memory_pendientes();
         return NULL;
@@ -247,6 +257,8 @@ char* pedir_lectura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t tam
 
     char* contenido = malloc(tamanio);
     leer_de_buffer(respuesta->buffer, contenido, tamanio);
+
+    eliminar_paquete(respuesta);
 
     pthread_mutex_unlock(&mutex_memoria);
 
@@ -283,6 +295,8 @@ bool pedir_escritura_memory(uint32_t pid, uint32_t direccion_logica, uint32_t ta
     if (!ok) {
         log_error(loggerScheduler, "Respuesta inválida de Kernel Memory para ESCRIBIR_MEMORIA");
     }
+
+    eliminar_paquete(respuesta);
 
     pthread_mutex_unlock(&mutex_memoria);
     procesar_notificaciones_memory_pendientes();
@@ -360,6 +374,8 @@ bool enviar_crear_segmento_a_memory(t_cpu* cpu_solicitante, uint32_t pid, uint32
                 pid
             );
 
+            eliminar_paquete(respuesta);
+
            if (manejar_compactacion_completa(cpu_solicitante)) {
                 pthread_mutex_unlock(&mutex_memoria);
 
@@ -391,6 +407,10 @@ bool enviar_crear_segmento_a_memory(t_cpu* cpu_solicitante, uint32_t pid, uint32
             );
             ok = false;
             break;
+    }
+
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
     }
 
     pthread_mutex_unlock(&mutex_memoria);
@@ -432,6 +452,10 @@ bool enviar_eliminar_segmento_a_memory(uint32_t pid, uint32_t id_segmento) {
         );
     }
 
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
+    }
+
     pthread_mutex_unlock(&mutex_memoria);
 
     procesar_notificaciones_memory_pendientes();
@@ -467,6 +491,10 @@ bool pedir_suspension_a_memory(t_proceso* proceso)
 
     if (!ok) {
         log_error(loggerScheduler, "Kernel Memory no pudo suspender PID %d", proceso->pcb.pid);
+    }
+
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
     }
 
     pthread_mutex_unlock(&mutex_memoria);
@@ -529,6 +557,10 @@ bool pedir_desuspension_a_memory(t_proceso* proceso)
             );
             ok = false;
             break;
+    }
+
+    if (respuesta != NULL) {
+        eliminar_paquete(respuesta);
     }
 
     pthread_mutex_unlock(&mutex_memoria);

@@ -121,6 +121,7 @@ void* serializar_paquete(t_paquete* paquete, int bytes) {
 t_paquete* recibir_paquete(int socket) {
     t_paquete* paquete = malloc(sizeof(t_paquete));
     
+    // 1. Recibir el Opcode
     if (recv(socket, &(paquete->opcode), sizeof(t_opcode), MSG_WAITALL) <= 0) {
         free(paquete);
         return NULL; 
@@ -128,22 +129,28 @@ t_paquete* recibir_paquete(int socket) {
 
     paquete->buffer = malloc(sizeof(t_buffer));
 
+    // 2. Recibir el tamaño del payload
     if (recv(socket, &(paquete->buffer->size), sizeof(unsigned int), MSG_WAITALL) <= 0) {
         free(paquete->buffer);
         free(paquete);
         return NULL;
     }
 
-    paquete->buffer->stream = malloc(paquete->buffer->size);
     paquete->buffer->offset = 0;
 
+    // 3. Recibir el payload (SOLO si hay algo que recibir)
     if (paquete->buffer->size > 0) {
+        paquete->buffer->stream = malloc(paquete->buffer->size);
+        
         if (recv(socket, paquete->buffer->stream, paquete->buffer->size, MSG_WAITALL) <= 0) {
             free(paquete->buffer->stream);
             free(paquete->buffer);
             free(paquete);
             return NULL;
         }
+    } else {
+        // Si el paquete solo trae un Opcode, el stream es NULL
+        paquete->buffer->stream = NULL;
     }
 
     return paquete;
