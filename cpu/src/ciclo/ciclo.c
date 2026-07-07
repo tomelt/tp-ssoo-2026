@@ -65,6 +65,7 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
                 opcode_respuesta == MEM_FREE_ERROR;
 
             if (mutex_bloqueado) {
+                eliminar_paquete(respuesta);
                 return;
             }
 
@@ -72,12 +73,15 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
                 log_warning(logger,
                             "PID: %u - La syscall de memoria falló, pero el proceso continúa",
                             pid);
+                eliminar_paquete(respuesta);
                 continue;
             }
 
             if (memoria_ok && (tipo_instr == OP_MEM_ALLOC || tipo_instr == OP_MEM_FREE)) {
                 refrescar_tabla_segmentos(socket_memoria, pid, contexto);
             }
+
+            eliminar_paquete(respuesta);
 
             continue;
         }

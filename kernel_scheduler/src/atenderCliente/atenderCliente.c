@@ -75,6 +75,8 @@ void atenderClienteScheduler(int socket, t_log* logger) {
                 break;
         }
     }
+
+    eliminar_paquete(paquete)
 }
 
 
