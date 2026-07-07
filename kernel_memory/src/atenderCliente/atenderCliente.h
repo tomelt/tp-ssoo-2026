@@ -3,12 +3,14 @@
 
 #include <commons/log.h>
 #include <utils/paquetes/paquetes.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <handlersMemoria/handlersMemoria.h>
 #include <utils/hilos/hilos.h>
 #include <handlersMemoria/handlersMemoria.h>
 #include <stdlib.h>
 #include <unistd.h>
 
-void* hilo_atender_cliente(void*);
-void atenderClienteMemoria(int, t_log*);
+void* atenderClienteMemoria(void*);
 
 #endif

@@ -34,26 +34,21 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     int socket_memoria = iniciar_cliente(valoresStick.ipMemoria, valoresStick.puertoMemoria);
-    mandarHandshakeMS(socket_memoria, tamanio_memoria);
-    resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerMS);
-    log_info(loggerMS, "## Conectado a Kernel Memory");
+    /*
+    int aux_bytes = send(socket_memoria, &handshake_client, sizeof(int32_t), 0);
+    int aux_bytes = recv(socket_memoria, &handshake_client_result, sizeof(int32_t), MSG_WAITALL);
 
-    enviar_info_stick(socket_memoria, valoresStick.ipPropia, valoresStick.puertoStick);
+    if (handshake_client_result) {
+        log_info(loggerStick, "Conexion correcta");
+    } else {
+        log_error(loggerStick, "Conexion fallida");
+    }*/
 
-    // NUEVO: hilo dedicado a atender pedidos que lleguen por el mismo socket del handshake con KM
-    argsCliente* args_km = paqueteHilo(loggerMS, socket_memoria);
-    pthread_t hilo_km;
-    pthread_create(&hilo_km, NULL, hilo_atender_cliente, (void*)args_km);
-    pthread_detach(hilo_km);
+    int socketServidorStick = iniciar_server(valoresStick.puertoStick);
 
-    int socket_servidor = iniciar_server(valoresStick.puertoStick);
-    while (1) {
-        int socket_cliente = esperar_cliente(loggerMS, "Memory Stick", socket_servidor);
-        if (socket_cliente == -1) continue;
-        argsCliente* args = paqueteHilo(loggerMS, socket_cliente);
-        pthread_t hilo;
-        pthread_create(&hilo, NULL, hilo_atender_cliente, (void*)args);
-        pthread_detach(hilo);
+    while(1){
+        int socketCpu = esperar_cliente(loggerStick, "Memory Stick", socketServidorStick);
+        //LOGICA ATENDER CPU
     }
     return 0;
 }

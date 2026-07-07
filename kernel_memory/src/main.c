@@ -5,12 +5,11 @@
 #include <utils/paquetes/paquetes.h>
 #include <atenderCliente/atenderCliente.h>
 #include <utils/hilos/hilos.h>
-#include <pthread.h> 
+#include <pthread.h>
 #include <instrucciones/instrucciones.h>
-#include <administracion/administracion.h>
-#include <segmentacion/segmentacion.h>
+#include <contexto/contexto.h>
 
-t_config* memoriaConfig = NULL;
+t_config* memoriaConfig;
 configValor valoresMemory;
 
 int main(int argc, char* argv[]) {
@@ -23,25 +22,20 @@ int main(int argc, char* argv[]) {
     copiarConfig();
 
     t_log* loggerMemory = iniciarLog("kernelMemory.log", "LogKernelMemory", valoresMemory.log_level);
-    log_info(loggerMemory, "## Kernel Memory iniciado correctamente");
+    log_info(loggerMemory, "## Kernel Memory iniciado correctamente \n");
 
     iniciar_contextos();
     iniciar_instrucciones();
-    iniciar_segmentacion();
-    iniciar_estructuras_administracion();
 
     int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 
     while(1){
         int socket_cliente = esperar_cliente(loggerMemory, "Kernel Memory", socketServidorMemoria);
-        //DEBERIA COMPROBAR O TIRAR UN LOG SI SOCKET_CLIENTE DEVUELVE -1?
-        //TODO HILOS
-        if (socket_cliente == -1) continue;
 
         
         argsCliente* args = paqueteHilo(loggerMemory, socket_cliente);
         pthread_t hiloCliente;
-        pthread_create(&hiloCliente, NULL, hilo_atender_cliente, (void*)args);
+        pthread_create(&hiloCliente, NULL, atenderClienteMemoria, (void*)args);
         pthread_detach(hiloCliente);
     }
 

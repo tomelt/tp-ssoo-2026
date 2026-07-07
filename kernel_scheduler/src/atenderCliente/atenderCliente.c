@@ -281,32 +281,77 @@ void paquete_cpu(t_paquete* paquete, int socket, t_log* logger)
             confirmar_cpu_liberada_por_compactacion();
             pthread_mutex_unlock(&cpu->mutex);
 
-            if (proceso != NULL) {
-                log_info(loggerScheduler, "## (%d) - Solicitó syscall: EXIT", proceso->pcb.pid);
-                mover_a_exit(proceso);
-            }
-
-            sem_post(&sem_cpu_disponible);
+    case SLEEP_OP:
+    {   
+        uint32_t pid = buffer_leer_uint32(paquete->buffer);
+        uint32_t tiempo_ms = buffer_leer_uint32(paquete->buffer);
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+        log_info(logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pcb.pid);
+        
+        proceso->tiempo_sleep_io = tiempo_ms;
+        t_io* io = buscar_io_por_tipo("SLEEP");
+        
+        bloquear_proceso_por_io(proceso);
+        sem_post(&sem_cpu_disponible);
+        if (io == NULL) {
+            log_error(logger, "No hay IO de tipo SLEEP conectada");
             break;
         }
+        enviar_o_encolar_io(io , proceso);
+        break;
+    }
+    
+    case STDIN_OP:
+    {
+        uint32_t pid = buffer_leer_uint32(paquete->buffer);
+        uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
+        uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+        
+        log_info(logger, "## (%d) - Solicitó syscall: STDIN", proceso->pcb.pid); 
+        // STDIN dirección lógica + tamaño.
+        proceso->direccion_logica_io = direccion_logica;
+        proceso->tamanio_io = tamanio;
+        
+        t_io* io = buscar_io_por_tipo("STDIN");
+        
+        bloquear_proceso_por_io(proceso);
+        sem_post(&sem_cpu_disponible);
+        enviar_o_encolar_io(io, proceso);
 
         //Nuevo
         case MEM_ALLOC_OP: {
             uint32_t id_segmento = buffer_leer_uint32(paquete->buffer);
             uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
 
-            uint32_t pid;
-            pthread_mutex_lock(&cpu->mutex);
-
-            if (cpu->proceso_actual == NULL) {
-                pthread_mutex_unlock(&cpu->mutex);
-                log_error(loggerScheduler, "CPU %d solicitó MEM_ALLOC pero no tenía proceso actual", cpu->id);
-                sem_post(&sem_cpu_disponible);
-                break;
-            }
-
-            pid = cpu->proceso_actual->pcb.pid;
-            pthread_mutex_unlock(&cpu->mutex);
+    case STDOUT_OP:
+    {
+        uint32_t pid = buffer_leer_uint32(paquete->buffer);
+        uint32_t direccion_logica = buffer_leer_uint32(paquete->buffer);
+        uint32_t tamanio = buffer_leer_uint32(paquete->buffer);
+        pthread_mutex_lock(&cpu->mutex);
+        t_proceso* proceso = cpu->proceso_actual;
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+        
+        log_info(logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pcb.pid);
+        // STDOUT necesita dirección lógica + tamaño.
+        proceso->direccion_logica_io = direccion_logica;
+        proceso->tamanio_io = tamanio;
+        
+        t_io* io = buscar_io_por_tipo("STDOUT");
+        
+        bloquear_proceso_por_io(proceso);
+        sem_post(&sem_cpu_disponible);
+        enviar_o_encolar_io(io, proceso);
+        break;
+    }
 
             log_info(loggerScheduler, "## (%d) - Solicitó syscall: MEM_ALLOC", pid);
 

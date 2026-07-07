@@ -2,8 +2,10 @@
 #define CARGARCONFIG_CARGARCONFIG_H_
 #include <stdlib.h>
 #include <stdio.h>
-#include<commons/log.h>
-#include<commons/config.h>
+#include <commons/config.h>
+#include <commons/log.h>
+#include <commons/string.h>
+#include <utils/config_utils/config_utils.h>
 
 typedef struct 
 {
@@ -18,17 +20,6 @@ typedef struct
     int32_t segmentMaxSize;   // NUEVO
 } configValor;
 
-extern t_config* cpuConfig;
-extern configValor valoresCpu;
+configValor *copiarConfig(t_config*, char*);
 
-t_log_level logLevel();
-int32_t idCpu();
-char* ipMemoria();
-char* puertoMemoria();
-char* ipScheduler();
-char* puertoScheduler();
-char* ip_kernel_memory();
-char* puerto_kernel_memory();
-int32_t segmentMaxSize();   // NUEVO
-void copiarConfig();
 #endif
