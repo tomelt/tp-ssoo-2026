@@ -1,6 +1,7 @@
 #include "execute.h"
 #include <string.h>
 #include <stdbool.h>
+#include <sticks/sticks.h>
 
 static uint8_t* registro_8(t_registros* r, char* nombre)
 {
@@ -61,65 +62,79 @@ static void ejecutar_sub(t_instruccion* instr, t_registros* r, t_log* logger)
 
 // ---- helpers para hablar con Kernel Memory (LEER_MEMORIA / ESCRIBIR_MEMORIA) ----
 
-static bool leer_memoria_fisica(int socket_memoria, uint32_t pid, uint32_t dir_fisica,
+static bool leer_memoria_fisica(uint32_t pid, uint32_t dir_fisica,
                                 uint32_t tamanio, void* destino, t_log* logger)
 {
-    t_paquete* paquete = crear_paquete(LEER_MEMORIA);
-    adherir_buffer(paquete, sizeof(uint32_t) * 3);
+    uint32_t bytes_procesados = 0;
 
-    buffer_agregar_uint32(paquete->buffer, pid);
-    buffer_agregar_uint32(paquete->buffer, dir_fisica);
-    buffer_agregar_uint32(paquete->buffer, tamanio);
+    while (bytes_procesados < tamanio) {
+        uint32_t dir_actual = dir_fisica + bytes_procesados;
+        t_stick_cpu* stick = buscar_stick_por_direccion(dir_actual);
+        if (stick == NULL) {
+            log_error(logger, "No hay stick que cubra la dir fisica %u", dir_actual);
+            return false;
+        }
 
-    enviar_paquete(paquete, socket_memoria);
+        uint32_t offset_interno = dir_actual - stick->base;
+        uint32_t espacio_disponible = stick->limite - dir_actual;
+        uint32_t bytes_restantes = tamanio - bytes_procesados;
+        uint32_t a_procesar = bytes_restantes < espacio_disponible ? bytes_restantes : espacio_disponible;
 
-    t_paquete* respuesta = recibir_paquete(socket_memoria);
+        t_paquete* pedido = crear_paquete(LEER_STICK);
+        adherir_buffer(pedido, sizeof(uint32_t) * 2);
+        buffer_agregar_uint32(pedido->buffer, offset_interno);
+        buffer_agregar_uint32(pedido->buffer, a_procesar);
+        enviar_paquete(pedido, stick->socket);
 
-    if (respuesta == NULL) {
-        log_error(logger, "Kernel Memory se desconectó al leer memoria física %u", dir_fisica);
-        return false;
-    }
-
-    if (respuesta->opcode != LECTURA_OK) {
-        log_error(logger, "Error al leer memoria física %u. Opcode recibido: %d",
-                  dir_fisica, respuesta->opcode);
+        t_paquete* respuesta = recibir_paquete(stick->socket);
+        if (respuesta == NULL || respuesta->opcode != LECTURA_STICK_OK) {
+            log_error(logger, "Error leyendo del stick en dir %u", dir_actual);
+            if (respuesta != NULL) eliminar_paquete(respuesta);
+            return false;
+        }
+        leer_de_buffer(respuesta->buffer, (char*)destino + bytes_procesados, a_procesar);
         eliminar_paquete(respuesta);
-        return false;
+
+        bytes_procesados += a_procesar;
     }
-
-    if (respuesta->buffer->size != tamanio) {
-        log_error(logger,
-                  "Lectura inválida desde Memory. Esperaba %u bytes y recibí %u bytes",
-                  tamanio,
-                  respuesta->buffer->size);
-        eliminar_paquete(respuesta);
-        return false;
-    }
-
-    leer_de_buffer(respuesta->buffer, destino, tamanio);
-
-    eliminar_paquete(respuesta);
     return true;
 }
 
-static bool escribir_memoria_fisica(int socket_memoria, uint32_t pid, uint32_t dir_fisica,
+static bool escribir_memoria_fisica(uint32_t pid, uint32_t dir_fisica,
                                      uint32_t tamanio, void* origen, t_log* logger)
 {
-    t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
-    adherir_buffer(paquete, sizeof(uint32_t) * 3 + tamanio);
-    buffer_agregar_uint32(paquete->buffer, pid);
-    buffer_agregar_uint32(paquete->buffer, dir_fisica);
-    buffer_agregar_uint32(paquete->buffer, tamanio);
-    agregar_a_buffer(paquete->buffer, origen, tamanio);
-    enviar_paquete(paquete, socket_memoria);
+    uint32_t bytes_procesados = 0;
 
-    t_paquete* respuesta = recibir_paquete(socket_memoria);
-    if (respuesta == NULL || respuesta->opcode != ESCRITURA_OK) {
-        log_error(logger, "Error al escribir memoria fisica %u", dir_fisica);
-        if (respuesta != NULL) eliminar_paquete(respuesta);
-        return false;
+    while (bytes_procesados < tamanio) {
+        uint32_t dir_actual = dir_fisica + bytes_procesados;
+        t_stick_cpu* stick = buscar_stick_por_direccion(dir_actual);
+        if (stick == NULL) {
+            log_error(logger, "No hay stick que cubra la dir fisica %u", dir_actual);
+            return false;
+        }
+
+        uint32_t offset_interno = dir_actual - stick->base;
+        uint32_t espacio_disponible = stick->limite - dir_actual;
+        uint32_t bytes_restantes = tamanio - bytes_procesados;
+        uint32_t a_procesar = bytes_restantes < espacio_disponible ? bytes_restantes : espacio_disponible;
+
+        t_paquete* pedido = crear_paquete(ESCRIBIR_STICK);
+        adherir_buffer(pedido, sizeof(uint32_t) * 2 + a_procesar);
+        buffer_agregar_uint32(pedido->buffer, offset_interno);
+        buffer_agregar_uint32(pedido->buffer, a_procesar);
+        agregar_a_buffer(pedido->buffer, (char*)origen + bytes_procesados, a_procesar);
+        enviar_paquete(pedido, stick->socket);
+
+        t_paquete* respuesta = recibir_paquete(stick->socket);
+        if (respuesta == NULL || respuesta->opcode != ESCRITURA_STICK_OK) {
+            log_error(logger, "Error escribiendo al stick en dir %u", dir_actual);
+            if (respuesta != NULL) eliminar_paquete(respuesta);
+            return false;
+        }
+        eliminar_paquete(respuesta);
+
+        bytes_procesados += a_procesar;
     }
-    eliminar_paquete(respuesta);
     return true;
 }
 
@@ -131,25 +146,20 @@ static t_resultado_execute ejecutar_mov_in(t_instruccion* instr, t_registros* r,
 {
     uint32_t dir_fisica;
     uint32_t tamanio_acceso = 4; // registros de datos son 32 bits (EAX/EBX/ECX/EDX)
-
     if (traducir_direccion(r->si, tamanio_acceso, tabla, tam_max_segmento, &dir_fisica) == TRADUCCION_SEG_FAULT) {
         return SEG_FAULT;
     }
-
     uint32_t valor = 0;
-    if (!leer_memoria_fisica(socket_memoria, pid, dir_fisica, tamanio_acceso, &valor, logger)) {
+    if (!leer_memoria_fisica(pid, dir_fisica, tamanio_acceso, &valor, logger)) {
         return SEG_FAULT;
     }
-
     log_info(logger, "PID: %u - Acción: LEER - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
-
     uint32_t* destino = registro_32(r, instr->arg1);
     if (destino != NULL) { *destino = valor; }
     else {
         uint8_t* destino8 = registro_8(r, instr->arg1);
         if (destino8 != NULL) *destino8 = (uint8_t) valor;
     }
-
     return SIGUIENTE_NORMAL;
 }
 
@@ -159,23 +169,18 @@ static t_resultado_execute ejecutar_mov_out(t_instruccion* instr, t_registros* r
 {
     uint32_t dir_fisica;
     uint32_t tamanio_acceso = 4;
-
     if (traducir_direccion(r->di, tamanio_acceso, tabla, tam_max_segmento, &dir_fisica) == TRADUCCION_SEG_FAULT) {
         return SEG_FAULT;
     }
-
     uint32_t valor = 0;
     if (!valor_registro(r, instr->arg1, &valor)) {
         log_warning(logger, "MOV_OUT: registro desconocido %s", instr->arg1);
         return SIGUIENTE_NORMAL;
     }
-
-    if (!escribir_memoria_fisica(socket_memoria, pid, dir_fisica, tamanio_acceso, &valor, logger)) {
+    if (!escribir_memoria_fisica(pid, dir_fisica, tamanio_acceso, &valor, logger)) {
         return SEG_FAULT;
     }
-
     log_info(logger, "PID: %u - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
-
     return SIGUIENTE_NORMAL;
 }
 
@@ -188,34 +193,26 @@ static t_resultado_execute ejecutar_copy_mem(t_instruccion* instr, t_registros* 
         log_warning(logger, "COPY_MEM: registro de tamaño desconocido %s", instr->arg1);
         return SIGUIENTE_NORMAL;
     }
-
     uint32_t dir_fisica_origen, dir_fisica_destino;
-
     if (traducir_direccion(r->si, tamanio, tabla, tam_max_segmento, &dir_fisica_origen) == TRADUCCION_SEG_FAULT) {
         return SEG_FAULT;
     }
     if (traducir_direccion(r->di, tamanio, tabla, tam_max_segmento, &dir_fisica_destino) == TRADUCCION_SEG_FAULT) {
         return SEG_FAULT;
     }
-
     void* buffer_temporal = malloc(tamanio);
-
-    bool ok_lectura = leer_memoria_fisica(socket_memoria, pid, dir_fisica_origen, tamanio, buffer_temporal, logger);
+    bool ok_lectura = leer_memoria_fisica(pid, dir_fisica_origen, tamanio, buffer_temporal, logger);
     if (!ok_lectura) {
         free(buffer_temporal);
         return SEG_FAULT;
     }
-
-    bool ok_escritura = escribir_memoria_fisica(socket_memoria, pid, dir_fisica_destino, tamanio, buffer_temporal, logger);
+    bool ok_escritura = escribir_memoria_fisica(pid, dir_fisica_destino, tamanio, buffer_temporal, logger);
     free(buffer_temporal);
-
     if (!ok_escritura) {
         return SEG_FAULT;
     }
-
     log_info(logger, "PID: %u - COPY_MEM - Origen: %u - Destino: %u - Tamaño: %u",
         pid, dir_fisica_origen, dir_fisica_destino, tamanio);
-
     return SIGUIENTE_NORMAL;
 }
 

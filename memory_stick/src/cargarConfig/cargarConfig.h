@@ -14,6 +14,7 @@ typedef struct
     char* ipMemoria;
     char* puertoMemoria;
     char* puertoStick;
+    char* ipPropia;
 
 } configValor;
 
@@ -23,6 +24,7 @@ extern configValor valoresStick;
 t_log_level logLevel();
 int memoryDelay();
 char* ipMemoria();
+char* ipPropia();
 char* puertoMemoria();
 char* puertoStick();
 void copiarConfig();

@@ -101,6 +101,11 @@ typedef enum {
     STDIN_OP,
     STDOUT_OP,
 
+    //MEMORY STICK - CPU - KM
+    INFO_STICK,
+    NUEVO_STICK_PARA_CPU,
+    LISTA_STICKS,
+
     //MUTEX
     MUTEX_CREATE_OP,
     MEM_ALLOC_OP,

@@ -38,6 +38,8 @@ int main(int argc, char* argv[]) {
     resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerMS);
     log_info(loggerMS, "## Conectado a Kernel Memory");
 
+    enviar_info_stick(socket_memoria, valoresStick.ipPropia, valoresStick.puertoStick);
+
     // NUEVO: hilo dedicado a atender pedidos que lleguen por el mismo socket del handshake con KM
     argsCliente* args_km = paqueteHilo(loggerMS, socket_memoria);
     pthread_t hilo_km;

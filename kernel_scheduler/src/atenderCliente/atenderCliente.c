@@ -74,9 +74,9 @@ void atenderClienteScheduler(int socket, t_log* logger) {
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
                 break;
         }
+        eliminar_paquete(paquete);
     }
 
-    eliminar_paquete(paquete)
 }
 
 

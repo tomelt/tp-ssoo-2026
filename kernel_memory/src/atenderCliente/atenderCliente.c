@@ -34,6 +34,8 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                 uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
                 log_info(logger, "## CPU %d conectada", idCpu);
                 confirmarHandshake(socket_cliente);
+                registrar_cpu(socket_cliente);                    // NUEVO
+                enviar_sticks_existentes_a_cpu(socket_cliente);   // NUEVO
                 break;
             }
             case KS_HANDSHAKE: {
@@ -127,6 +129,24 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                 t_paquete* resp = crear_paquete(COMPACTACION_FINALIZADA);
                 adherir_buffer(resp, 0);
                 enviar_paquete(resp, socket_cliente); 
+                break;
+            }
+            case INFO_STICK: {
+                uint32_t longitud_ip = buffer_leer_uint32(paquete->buffer);
+                char* ip = buffer_leer_string(paquete->buffer, longitud_ip);
+                uint32_t longitud_puerto = buffer_leer_uint32(paquete->buffer);
+                char* puerto = buffer_leer_string(paquete->buffer, longitud_puerto);
+
+                guardar_info_stick(socket_cliente, ip, puerto);
+                log_info(logger, "## Memory Stick registrado en %s:%s", ip, puerto);
+
+                t_mem_stick* stick = buscar_stick_por_socket(socket_cliente);
+                if (stick != NULL) {
+                    avisar_stick_a_cpus(stick);
+                }
+
+                free(ip);
+                free(puerto);
                 break;
             }
             default: {

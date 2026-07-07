@@ -15,6 +15,8 @@ typedef struct {
     int socket;
     uint32_t base;
     uint32_t limite;
+    char* ip;        // NUEVO
+    char* puerto;    // NUEVO
 } t_mem_stick;
 
 extern t_list* sticks_conectados;
@@ -29,9 +31,17 @@ extern uint32_t tamanio_bloque_swap;
 
 extern int socket_scheduler;
 
+extern t_list* cpus_conectadas;
+
+
 void iniciar_estructuras_administracion();
 void registrar_memory_stick(int socket, uint32_t tamanio);
 void inicializar_bitmap_swap(uint32_t block_size, uint32_t swap_size);
 bool socket_pertenece_a_memory_stick(int socket);
+void guardar_info_stick(int socket, char* ip, char* puerto);
+void registrar_cpu(int socket);
+void avisar_stick_a_cpus(t_mem_stick* stick);
+void enviar_sticks_existentes_a_cpu(int socket_cpu);
+t_mem_stick* buscar_stick_por_socket(int socket);
 
 #endif

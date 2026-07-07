@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <string.h>
 #include <handshake/handshake.h>
+#include <sticks/sticks.h>
 
 t_config* cpuConfig = NULL;
 configValor valoresCpu;
@@ -35,6 +36,8 @@ int main(int argc, char* argv[]) {
     mandarHandshakeCPU(socket_memoria, CPU_HANDSHAKE, id_cpu);
     resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerCpu);
     log_info(loggerCpu, "## Conectado a Kernel Memory");
+    iniciar_sticks_locales();
+    recibir_lista_sticks(socket_memoria, id_cpu, loggerCpu);
 
     // === Kernel Scheduler - dispatch ===
     int socket_dispatch = iniciar_cliente(valoresCpu.ipScheduler, valoresCpu.puertoScheduler);

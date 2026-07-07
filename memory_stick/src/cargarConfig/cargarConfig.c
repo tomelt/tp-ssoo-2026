@@ -20,10 +20,15 @@ char* puertoStick(){
     return config_get_string_value(stickConfig, "PUERTO_STICK");
 }
 
+char* ipPropia(){
+    return config_get_string_value(stickConfig, "IP_PROPIA");
+}
+
 void copiarConfig(){
     valoresStick.log_level = logLevel();
     valoresStick.memoryDelay = memoryDelay();
     valoresStick.ipMemoria = ipMemoria();
     valoresStick.puertoMemoria = puertoMemoria();
     valoresStick.puertoStick = puertoStick();
+    valoresStick.ipPropia = ipPropia();
 }
