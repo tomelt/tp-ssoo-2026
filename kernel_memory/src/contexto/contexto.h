@@ -8,6 +8,7 @@
 #include <commons/collections/list.h>
 #include <commons/string.h>
 #include <commons/collections/dictionary.h>
+#include <segmentacion/segmentacion.h>
 
 typedef struct {
     uint32_t pc;        // Program Counter, indica la próxima instrucción a ejecuta 
@@ -16,7 +17,7 @@ typedef struct {
     uint8_t cx;         
     uint8_t dx;         
     uint32_t eax;       
-    uint8_t ebx;        
+    uint32_t ebx;        
     uint32_t ecx;       
     uint32_t edx;       
     uint32_t si;        // Contiene la dirección lógica de memoria de origen
@@ -45,5 +46,7 @@ t_contexto_ejecucion* obtener_contexto(uint32_t);
 void actualizar_contexto(t_contexto_ejecucion*);
 void eliminar_contexto(uint32_t);
 void destruir_contextos();
+void liberar_segmentos_de_proceso(uint32_t);
+t_list* obtener_todos_los_contextos(void);
 
 #endif

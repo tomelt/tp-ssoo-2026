@@ -1,5 +1,3 @@
-#include <errno.h>
-#include <commons/error.h>
 #include <utils/hello.h>
 #include <utils/iniciar/iniciar.h>
 #include <utils/sockets/sockets.h>
@@ -7,51 +5,44 @@
 #include <utils/handshake/handshake.h>
 #include <cargarConfig/cargarConfig.h>
 #include <handshake/handshake.h>
-#include <operaciones/operaciones.h>
+#include <atenderKernel/atenderKernel.h>
+#include <string.h>
+
+t_config* ioConfig = NULL;
+configValor valoresIo;
 
 //Uso: ./io [Archivo Config] [Tipo]
 int main(int argc, char* argv[]) {
     if (argc < 3) {
-        errno = 22;
-        error_show("Faltan parametros");
-        abort();
+        printf("Uso: ./io [Archivo Config] [Tipo]\n");
+        return EXIT_FAILURE;
     }
 
-    t_config* ioConfig = iniciarConfig(argv[1]);
-    configValor *valoresIo = cargarConfig(ioConfig, argv[2]);
-    t_log* loggerIo = iniciarLog("io.log", "LogIO", valoresIo->log_level);
-    
-    log_info(loggerIo, "## IO iniciado correctamente");
+    char* tipo = argv[2];
 
-    int socket_scheduler = iniciar_cliente(valoresIo->ipScheduler, valoresIo->puertoScheduler);
-    mandarHandshakeIO(socket_scheduler, loggerIo, valoresIo->identificador, valoresIo->longitud_ident);
-    
+    if (strcmp(tipo, "SLEEP") != 0 && strcmp(tipo, "STDIN") != 0 && strcmp(tipo, "STDOUT") != 0) {
+        printf("Tipo de IO invalido. Usar SLEEP, STDIN o STDOUT.\n");
+        return EXIT_FAILURE;
+    }
+
+    ioConfig = iniciarConfig(argv[1]);
+    cargarConfig();
+
+    char nombre_log[32];
+    snprintf(nombre_log, sizeof(nombre_log), "io_%s.log", tipo);
+
+    t_log* loggerIo = iniciarLog(nombre_log, "LogIO", valoresIo.log_level);
+    log_info(loggerIo, "## IO %s iniciada correctamente", tipo);
+
+    int socket_kernel = iniciar_cliente(valoresIo.ipScheduler, valoresIo.puertoScheduler);
+
+    mandarHandshakeIO(socket_kernel, tipo);
+    resultadoHandshake(socket_kernel, "KERNEL SCHEDULER", loggerIo);
     log_info(loggerIo, "## Conectado a Kernel Scheduler");
 
-    while(1){
-        t_paquete* paquete = recibir_paquete(socket_scheduler);
-        if(paquete == NULL){
-            log_error(loggerIo, "Se desconecto Kernel Scheduler");
-            break;
-        }
+    atenderKernel(socket_kernel, loggerIo);
 
-        switch (paquete->opcode)
-        {
-        case IO_SLEEP:
-            ejecutarSleep(paquete, socket_scheduler, loggerIo);
-            break;
-        case IO_STDIN:
-            ejecutarStdin(paquete, socket_scheduler, loggerIo);
-            break;
-        case IO_STDOUT:
-            ejecutarStdout(paquete, socket_scheduler, loggerIo);
-            break;
-        default:
-            log_warning(loggerIo, "Opcode desconocido %d", paquete->opcode);
-            break;
-        }
-        eliminar_paquete(paquete);
-    }
-
+    liberarRecursos(socket_kernel, ioConfig, loggerIo);
     return 0;
 }
+

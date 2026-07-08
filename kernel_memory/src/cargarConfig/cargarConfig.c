@@ -1,4 +1,4 @@
-#include "cargarConfig.h"
+#include <cargarConfig/cargarConfig.h>
 
 t_log_level logLevel(){
     return log_level_from_string(config_get_string_value(memoriaConfig, "LOG_LEVEL")); 

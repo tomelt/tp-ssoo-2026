@@ -23,10 +23,27 @@ int main(int argc,char* argv[]){
 
     copiarConfig();
 
-    t_log* loggerSwap = iniciarLog("swap.log", "LogSwap", valoresSwap->log_level);
+    t_log* loggerSwap = iniciarLog("swap.log", "LogSwap", valoresSwap.log_level);
+
     log_info(loggerSwap, "## SWAP iniciado correctamente");
 
-    int socket_memory = iniciar_cliente(valoresSwap->ipMemoria, valoresSwap->puertoMemoria);
+    inicializar_swap();
+
+    int socketKernelMemory = iniciar_cliente(valoresSwap.ipMemoria, valoresSwap.puertoMemoria);
+
+    if(socketKernelMemory==-1){
+        log_error(loggerSwap, "No pudo conectarse con Kernel Memory");
+        return EXIT_FAILURE;
+    }
+
+    mandarHandshakeSWAP(socketKernelMemory, loggerSwap, valoresSwap.blockSize, valoresSwap.swapFileSize);
+    log_info(loggerSwap, "## Conectado a Kernel Memory");
+
+    atenderKernelMemory(socketKernelMemory, loggerSwap);
+
+    destruir_swap();
+    log_destroy(loggerSwap);
+    config_destroy(swapConfig);
 
     return EXIT_SUCCESS;
 }

@@ -64,34 +64,3 @@ int esperar_cliente(t_log* logger, char* name, int socket_server) {
     return socket_cliente;
 }
 
-void handshake_cliente(int socket_server, t_log* logger) {
-    int32_t HANDSHAKE = 1;
-    int32_t handshake_result = 0;
-
-    send(socket_server, &HANDSHAKE, sizeof(int32_t), 0);
-    recv(socket_server, &handshake_result, sizeof(int32_t), MSG_WAITALL);
-
-    if (handshake_result) {
-        log_info(logger, "Handshake exitoso");
-    } else {
-        log_error(logger, "Handshake fallido");
-        abort();
-    }
-}
-
-void handshake_server(int socket_cliente, t_log* logger) {
-    int32_t RESULT_OK = 1;
-    int32_t RESULT_ERROR = 0;
-    int32_t handshake;
-
-    recv(socket_cliente, &handshake, sizeof(int32_t), MSG_WAITALL);
-
-    if (handshake) {
-        log_info(logger, "Conexion recibida, confirmando.");
-        send(socket_cliente, &RESULT_OK, sizeof(int32_t), 0);
-    } else {
-        log_error(logger, "Conexion erronea, informando al cliente.");
-        send(socket_cliente, &RESULT_ERROR, sizeof(int32_t), 0);
-    }
-}
-
