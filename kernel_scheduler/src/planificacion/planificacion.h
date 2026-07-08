@@ -112,6 +112,8 @@ typedef struct
     bool desalojo_por_prioridad; // indica si la interrupción fue por CMN
     uint32_t pid_desalojante; // PID que causa el desalojo
     uint32_t prioridad_desalojante; // prioridad del PID que causa el desalojo
+    uint32_t quantum_id_actual;
+
 } t_cpu;
 
 

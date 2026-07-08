@@ -4,6 +4,11 @@
 #include <commons/collections/list.h>
 t_algoritmo_planif algoritmo_actual;
 uint32_t quantum_ms;
+typedef struct {
+    t_cpu* cpu;
+    uint32_t pid;
+    uint32_t quantum_id;
+} t_timer_quantum_args;
 
 pthread_mutex_t mutex_compactacion = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_desalojo_compactacion;
@@ -99,33 +104,50 @@ void mover_a_exec(t_proceso* proceso, t_cpu* cpu){
 }
 
 void iniciar_timer_quantum(t_cpu* cpu) { 
-    //un hilo timer para no bloquear el planificador corto.
+    //un hilo timer para no bloquear el planificador corto
+    pthread_mutex_lock(&cpu->mutex);
+
+    if (cpu->proceso_actual == NULL) {
+        pthread_mutex_unlock(&cpu->mutex);
+        return;
+    }
+
+    // Cada vez que se inicia un timer, se crea un nuevo id de quantum
+    // Si el proceso sale de EXEC y luego vuelve el id cambia
+    cpu->quantum_id_actual++;
+
+    t_timer_quantum_args* args = malloc(sizeof(t_timer_quantum_args));
+    args->cpu = cpu;
+    args->pid = cpu->proceso_actual->pcb.pid;
+    args->quantum_id = cpu->quantum_id_actual;
+
+    pthread_mutex_unlock(&cpu->mutex);
+
     pthread_t timer;
-    pthread_create(&timer, NULL, hilo_timer_quantum, cpu);
+    pthread_create(&timer, NULL, hilo_timer_quantum, args);
     pthread_detach(timer);
 }
 
 void* hilo_timer_quantum(void* arg) { 
 
-    t_cpu* cpu = (t_cpu*) arg;
-
-    pthread_mutex_lock(&cpu->mutex);
-    t_proceso* proceso_del_quantum = cpu->proceso_actual;
-    //bool sigue_ocupada = cpu->proceso_actual != NULL;
-    pthread_mutex_unlock(&cpu->mutex);
+    t_timer_quantum_args* args = (t_timer_quantum_args*) arg;
 
     usleep(quantum_ms * 1000); 
 
-    pthread_mutex_lock(&cpu->mutex);
+    pthread_mutex_lock(&args->cpu->mutex);
+
     bool debe_interrumpir =
-        cpu->proceso_actual != NULL &&
-        cpu->proceso_actual == proceso_del_quantum;
-    pthread_mutex_unlock(&cpu->mutex);
+        args->cpu->proceso_actual != NULL &&
+        args->cpu->proceso_actual->pcb.pid == args->pid &&
+        args->cpu->quantum_id_actual == args->quantum_id;
+
+    pthread_mutex_unlock(&args->cpu->mutex);
 
     if (debe_interrumpir) {
-        enviar_interrupcion_fin_quantum(cpu);
+        enviar_interrupcion_fin_quantum(args->cpu, args->pid, args->quantum_id);
     }
 
+    free(args);
     return NULL;
 }
 

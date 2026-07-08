@@ -390,6 +390,7 @@ t_cpu* crear_cpu(uint32_t id_cpu) {
     cpu->fd_dispatch = -1;
     cpu->fd_interrupt = -1;
     cpu->proceso_actual = NULL;
+    cpu->quantum_id_actual = 0;
     cpu->conectada = false;
 
     cpu->desalojo_por_prioridad = false; 
