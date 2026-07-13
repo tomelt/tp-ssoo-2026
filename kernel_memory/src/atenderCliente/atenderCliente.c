@@ -65,7 +65,8 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                 inicializar_bitmap_swap(block_size, swap_size);
                 log_info(logger, "## SWAP Conectado. Tamaño: %d, Bloques de: %d", swap_size, block_size);
                 confirmarHandshake(socket_cliente);
-                break;
+                eliminar_paquete(paquete);
+                return;
             }
             case CREAR_PROCESO: {
                 handle_crear_proceso(paquete->buffer, socket_cliente, logger);
