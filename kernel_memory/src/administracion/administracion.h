@@ -10,13 +10,17 @@
 #include <string.h>
 #include <math.h>
 #include <stdbool.h>
+#include <utils/sockets/sockets.h>
+#include <pthread.h>
 
 typedef struct {
     int socket;
     uint32_t base;
     uint32_t limite;
-    char* ip;        // NUEVO
-    char* puerto;    // NUEVO
+    char* ip;
+    char* puerto;
+    int socket_datos;               // NUEVO: conexión KM→stick para rw_fisica
+    pthread_mutex_t mutex_datos;    // NUEVO: serializa send+recv sobre socket_datos
 } t_mem_stick;
 
 extern t_list* sticks_conectados;

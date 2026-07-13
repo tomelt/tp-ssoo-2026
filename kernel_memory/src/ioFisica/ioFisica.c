@@ -1,13 +1,13 @@
 #include "ioFisica.h"
 
-extern int socket_scheduler; 
+extern int socket_scheduler;
 
 void disparar_bsod(t_log* logger) {
     log_error(logger, "BSOD: Un Memory Stick se ha desconectado. Memoria corrupta.");
 
     if (socket_scheduler == -1) {
         log_error(logger,
-                  "No se pudo notificar MEMORIA_CORRUPTA porque Kernel Scheduler no está conectado");
+            "No se pudo notificar MEMORIA_CORRUPTA porque Kernel Scheduler no está conectado");
         return;
     }
 
@@ -36,10 +36,16 @@ bool rw_fisica(uint32_t dir_fisica, uint32_t tamanio, void* buffer_datos, bool e
             return false;
         }
 
+        // NUEVO: validar que exista la conexión de datos KM->stick
+        if (stick_destino->socket_datos == -1) {
+            log_error(logger, "No hay conexión de datos con el stick [%u, %u)",
+                      stick_destino->base, stick_destino->limite);
+            return false;
+        }
+
         uint32_t offset_interno = dir_actual - stick_destino->base;
         uint32_t espacio_disponible_en_stick = (stick_destino->limite - stick_destino->base) - offset_interno;
         uint32_t bytes_restantes = tamanio - bytes_procesados;
-        
         uint32_t a_procesar = (bytes_restantes < espacio_disponible_en_stick) ? bytes_restantes : espacio_disponible_en_stick;
 
         t_paquete* paquete = crear_paquete(es_escritura ? ESCRIBIR_STICK : LEER_STICK);
@@ -53,9 +59,12 @@ bool rw_fisica(uint32_t dir_fisica, uint32_t tamanio, void* buffer_datos, bool e
             buffer_agregar_uint32(paquete->buffer, offset_interno);
             buffer_agregar_uint32(paquete->buffer, a_procesar);
         }
-        
-        enviar_paquete(paquete, stick_destino->socket);
-        t_paquete* resp = recibir_paquete(stick_destino->socket);
+
+        // NUEVO: par pedido-respuesta atómico sobre la conexión de datos
+        pthread_mutex_lock(&stick_destino->mutex_datos);
+        enviar_paquete(paquete, stick_destino->socket_datos);
+        t_paquete* resp = recibir_paquete(stick_destino->socket_datos);
+        pthread_mutex_unlock(&stick_destino->mutex_datos);
 
         if (resp == NULL) {
             disparar_bsod(logger);
@@ -65,7 +74,6 @@ bool rw_fisica(uint32_t dir_fisica, uint32_t tamanio, void* buffer_datos, bool e
         if (!es_escritura && resp->opcode == LECTURA_STICK_OK) {
             leer_de_buffer(resp->buffer, (char*)buffer_datos + bytes_procesados, a_procesar);
         }
-        
         eliminar_paquete(resp);
         bytes_procesados += a_procesar;
     }

@@ -28,6 +28,9 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
 
     nuevo_stick->ip = NULL;        // NUEVO
     nuevo_stick->puerto = NULL;    // NUEVO
+
+    nuevo_stick->socket_datos = -1;
+    pthread_mutex_init(&nuevo_stick->mutex_datos, NULL);
     
     list_add(sticks_conectados, nuevo_stick);
     tamanio_total_memoria += tamanio;
@@ -72,6 +75,7 @@ void guardar_info_stick(int socket, char* ip, char* puerto) {
         if (stick->socket == socket) {
             stick->ip = strdup(ip);
             stick->puerto = strdup(puerto);
+            stick->socket_datos = iniciar_cliente(ip, puerto);   // NUEVO
             return;
         }
     }

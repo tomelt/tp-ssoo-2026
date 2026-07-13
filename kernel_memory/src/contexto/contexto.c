@@ -25,6 +25,8 @@ void crear_contexto(uint32_t pid) {
 
     dictionary_put(contextos, key, ctx);
 
+    free(key); //LIBERAR es por VALGRIND
+
     list_add(lista_contextos, ctx);
 }
 
