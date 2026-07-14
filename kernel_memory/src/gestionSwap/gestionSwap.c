@@ -359,3 +359,29 @@ bool des_suspender_proceso(uint32_t pid, t_log* logger) {
     free(buffers); free(bases); free(tamanios); free(infos);
     return true;
 }
+
+void liberar_swap_de_proceso(uint32_t pid, t_log* logger)
+{
+    t_contexto_ejecucion* ctx = obtener_contexto(pid);
+
+    if (ctx == NULL || ctx->tabla_segmentos == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < list_size(ctx->tabla_segmentos->segmentos); i++) {
+        t_segmento* seg = list_get(ctx->tabla_segmentos->segmentos, i);
+
+        char* key = string_from_format("%d-%d", pid, seg->id);
+        t_segmento_swap* info_swap = dictionary_remove(mapa_swap, key);
+        free(key);
+
+        if (info_swap != NULL) {
+            liberar_info_segmento_swap(info_swap);
+
+            log_info(logger,
+                     "PID %d - Segmento %d liberado de SWAP al finalizar proceso",
+                     pid,
+                     seg->id);
+        }
+    }
+}
