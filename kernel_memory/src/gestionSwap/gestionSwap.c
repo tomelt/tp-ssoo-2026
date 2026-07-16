@@ -385,3 +385,121 @@ void liberar_swap_de_proceso(uint32_t pid, t_log* logger)
         }
     }
 }
+
+// ============================================================================
+// ACCESO A SEGMENTOS SUSPENDIDOS (fix: STDIN/STDOUT sobre proceso en SWAP)
+// La imagen del segmento vive en bloques de swap; leemos/parcheamos ahí mismo.
+// ============================================================================
+
+static t_segmento_swap* obtener_info_swap(uint32_t pid, uint32_t num_segmento) {
+    char* key = string_from_format("%d-%d", pid, num_segmento);
+    t_segmento_swap* info = dictionary_get(mapa_swap, key);
+    free(key);
+    return info;
+}
+
+static bool leer_bloque_swap(uint32_t num_bloque, void* destino, uint32_t size_util, t_log* logger) {
+    t_paquete* p = crear_paquete(LEER_STICK);
+    adherir_buffer(p, sizeof(uint32_t));
+    buffer_agregar_uint32(p->buffer, num_bloque);
+    enviar_paquete(p, socket_swap);
+    t_paquete* resp = recibir_paquete(socket_swap);
+    if (resp == NULL || resp->opcode != LECTURA_STICK_OK) {
+        log_error(logger, "Error leyendo bloque %d de SWAP (acceso suspendido)", num_bloque);
+        if (resp != NULL) eliminar_paquete(resp);
+        return false;
+    }
+    leer_de_buffer(resp->buffer, destino, size_util);
+    eliminar_paquete(resp);
+    return true;
+}
+
+static bool escribir_bloque_swap(uint32_t num_bloque, void* origen, uint32_t size_util, t_log* logger) {
+    t_paquete* p = crear_paquete(ESCRIBIR_STICK);
+    adherir_buffer(p, sizeof(uint32_t) + size_util);
+    buffer_agregar_uint32(p->buffer, num_bloque);
+    agregar_a_buffer(p->buffer, (char*) origen, size_util);
+    enviar_paquete(p, socket_swap);
+    t_paquete* resp = recibir_paquete(socket_swap);
+    if (resp == NULL || resp->opcode != ESCRITURA_STICK_OK) {
+        log_error(logger, "Error escribiendo bloque %d en SWAP (acceso suspendido)", num_bloque);
+        if (resp != NULL) eliminar_paquete(resp);
+        return false;
+    }
+    eliminar_paquete(resp);
+    return true;
+}
+
+// Read-Modify-Write genérico sobre la imagen swapeada de un segmento.
+// escribir=true: copia 'datos' hacia el swap en [offset, offset+tamanio).
+// escribir=false: copia desde el swap hacia 'datos'.
+static bool acceso_swap_segmento(t_segmento_swap* info, uint32_t offset, uint32_t tamanio,
+                                 void* datos, bool escribir, t_log* logger) {
+    if (offset + tamanio > info->tamanio_original) {
+        return false; // fuera de límites: SEG_FAULT genuino, que lo maneje el caller
+    }
+    uint32_t procesado = 0;
+    while (procesado < tamanio) {
+        uint32_t off_abs       = offset + procesado;
+        uint32_t idx_bloque    = off_abs / tamanio_bloque_swap;
+        uint32_t off_en_bloque = off_abs % tamanio_bloque_swap;
+        uint32_t* num_bloque   = list_get(info->bloques, idx_bloque);
+
+        uint32_t base_bloque = idx_bloque * tamanio_bloque_swap;
+        uint32_t size_util = (base_bloque + tamanio_bloque_swap <= info->tamanio_original)
+                                 ? tamanio_bloque_swap
+                                 : (info->tamanio_original - base_bloque);
+        uint32_t a_copiar = size_util - off_en_bloque;
+        if (a_copiar > tamanio - procesado) a_copiar = tamanio - procesado;
+
+        void* buffer_bloque = malloc(size_util);
+        if (buffer_bloque == NULL) return false;
+
+        if (!leer_bloque_swap(*num_bloque, buffer_bloque, size_util, logger)) {
+            free(buffer_bloque);
+            return false;
+        }
+        if (escribir) {
+            memcpy((char*)buffer_bloque + off_en_bloque, (char*)datos + procesado, a_copiar);
+            if (!escribir_bloque_swap(*num_bloque, buffer_bloque, size_util, logger)) {
+                free(buffer_bloque);
+                return false;
+            }
+        } else {
+            memcpy((char*)datos + procesado, (char*)buffer_bloque + off_en_bloque, a_copiar);
+        }
+        free(buffer_bloque);
+        procesado += a_copiar;
+    }
+    return true;
+}
+
+bool escribir_en_swap_suspendido(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio,
+                                 void* datos, t_log* logger) {
+    uint32_t tam_max = valoresMemory.segmentMaxSize;
+    uint32_t num_segmento = direccion_logica / tam_max;
+    uint32_t offset       = direccion_logica % tam_max;
+    t_segmento_swap* info = obtener_info_swap(pid, num_segmento);
+    if (info == NULL) return false; // no está en swap → error real, sigue el flujo normal
+    bool ok = acceso_swap_segmento(info, offset, tamanio, datos, true, logger);
+    if (ok) {
+        log_info(logger, "## PID: %d - Escritura en SWAP (proceso suspendido) - DL: %d - Tamaño: %d",
+                 pid, direccion_logica, tamanio);
+    }
+    return ok;
+}
+
+bool leer_de_swap_suspendido(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio,
+                             void* destino, t_log* logger) {
+    uint32_t tam_max = valoresMemory.segmentMaxSize;
+    uint32_t num_segmento = direccion_logica / tam_max;
+    uint32_t offset       = direccion_logica % tam_max;
+    t_segmento_swap* info = obtener_info_swap(pid, num_segmento);
+    if (info == NULL) return false;
+    bool ok = acceso_swap_segmento(info, offset, tamanio, destino, false, logger);
+    if (ok) {
+        log_info(logger, "## PID: %d - Lectura de SWAP (proceso suspendido) - DL: %d - Tamaño: %d",
+                 pid, direccion_logica, tamanio);
+    }
+    return ok;
+}

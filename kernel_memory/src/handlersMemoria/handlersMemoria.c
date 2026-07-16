@@ -166,6 +166,20 @@ void handle_lectura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* 
     );
 
     if (!traduccion_ok) {
+        // ¿La traducción falló porque el segmento está suspendido en SWAP?
+        // Entonces leemos directo desde la imagen swapeada y respondemos con los datos.
+        void* datos_swap = malloc(tamanio);
+        if (datos_swap != NULL &&
+            leer_de_swap_suspendido(pid, direccion_logica, tamanio, datos_swap, logger)) {
+            t_paquete* resp = crear_paquete(LECTURA_OK);
+            adherir_buffer(resp, tamanio);
+            agregar_a_buffer(resp->buffer, (char*) datos_swap, tamanio);
+            enviar_paquete(resp, socket_cliente);
+            free(datos_swap);
+            return;
+        }
+        if (datos_swap != NULL) free(datos_swap);
+        // No estaba en swap (o falló el swap): error genuino, flujo original.
         log_error(
             logger,
             "## PID: %d - Error al traducir lectura lógica. DL: %d - Tamaño: %d",
@@ -173,7 +187,6 @@ void handle_lectura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* 
             direccion_logica,
             tamanio
         );
-
         t_paquete* resp = crear_paquete(LECTURA_ERROR);
         adherir_buffer(resp, 0);
         enviar_paquete(resp, socket_cliente);
@@ -231,22 +244,30 @@ void handle_escritura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log
         &direccion_fisica
     );
 
-    if (!traduccion_ok) {
-        log_error(
-            logger,
-            "## PID: %d - Error al traducir escritura lógica. DL: %d - Tamaño: %d",
-            pid,
-            direccion_logica,
-            tamanio
-        );
-
-        free(datos_a_escribir);
-
-        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
-        adherir_buffer(resp, 0);
-        enviar_paquete(resp, socket_cliente);
-        return;
-    }
+        if (!traduccion_ok) {
+        // ¿La traducción falló porque el segmento está suspendido en SWAP?
+        // Entonces escribimos directo sobre la imagen swapeada y respondemos OK.
+            if (escribir_en_swap_suspendido(pid, direccion_logica, tamanio, datos_a_escribir, logger)) {
+                free(datos_a_escribir);
+                t_paquete* resp = crear_paquete(ESCRITURA_OK);
+                adherir_buffer(resp, 0);
+                enviar_paquete(resp, socket_cliente);
+                return;
+            }
+            // No estaba en swap (o falló el swap): error genuino, flujo original.
+            log_error(
+                logger,
+                "## PID: %d - Error al traducir escritura lógica. DL: %d - Tamaño: %d",
+                pid,
+                direccion_logica,
+                tamanio
+            );
+            free(datos_a_escribir);
+            t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
+            adherir_buffer(resp, 0);
+            enviar_paquete(resp, socket_cliente);
+            return;
+        }
 
     bool ok = rw_fisica(
         direccion_fisica,
