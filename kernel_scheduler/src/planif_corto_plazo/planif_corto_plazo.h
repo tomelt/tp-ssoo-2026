@@ -24,6 +24,7 @@ extern bool desalojo_entre_colas_cmn; // QUEUE_PREEMPTION TRUE/FALSE
 extern pthread_mutex_t mutex_compactacion;
 extern sem_t sem_desalojo_compactacion;
 extern bool compactacion_en_progreso;
+extern pthread_cond_t cond_fin_compactacion;
 
 void iniciar_planif_corto_plazo();
 void* hilo_fn_corto_plazo(void* arg);

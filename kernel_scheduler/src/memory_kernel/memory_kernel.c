@@ -179,14 +179,12 @@ static bool manejar_compactacion_completa(t_cpu* cpu_solicitante)
 
     pthread_mutex_lock(&mutex_compactacion);
     compactacion_en_progreso = false;
+    pthread_cond_broadcast(&cond_fin_compactacion);
     pthread_mutex_unlock(&mutex_compactacion);
 
     if (ok) {
         log_info(loggerScheduler, "## Fin de compactación");
     }
-
-    sem_post(&sem_cpu_disponible);
-    sem_post(&sem_procesos_en_ready);
 
     return ok;
 }
@@ -375,6 +373,8 @@ bool enviar_crear_segmento_a_memory(t_cpu* cpu_solicitante, uint32_t pid, uint32
             );
 
             eliminar_paquete(respuesta);
+
+            respuesta = NULL; //
 
            if (manejar_compactacion_completa(cpu_solicitante)) {
                 pthread_mutex_unlock(&mutex_memoria);

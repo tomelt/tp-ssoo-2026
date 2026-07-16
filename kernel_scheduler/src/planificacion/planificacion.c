@@ -147,21 +147,24 @@ void cambiar_prioridad(t_proceso *proceso, uint32_t nueva_prioridad)
 }
 
 void reordenar_proceso_en_ready(t_proceso* proceso, uint32_t prioridad_anterior) {
-    
+
     if (algoritmo_actual != CMN) return;
 
     t_monitor_queue* cola_vieja = list_get(colas_ready_cmn, prioridad_anterior);
+    bool estaba_en_la_cola = false;                                    
 
     pthread_mutex_lock(&cola_vieja->mutex);
 
     t_queue* nueva_q = queue_create();
     while (!queue_is_empty(cola_vieja->queue)) {
         void* elem = queue_pop(cola_vieja->queue);
-        if (elem != proceso){
+        if (elem != proceso) {
             queue_push(nueva_q, elem);
+        } else {
+            estaba_en_la_cola = true;                                
         }
     }
-    
+
     while (!queue_is_empty(nueva_q)) {
         queue_push(cola_vieja->queue, queue_pop(nueva_q));
     }
@@ -169,11 +172,14 @@ void reordenar_proceso_en_ready(t_proceso* proceso, uint32_t prioridad_anterior)
 
     pthread_mutex_unlock(&cola_vieja->mutex);
 
+    if (!estaba_en_la_cola) {                                         
+        return;   // no estaba en READY: no hay nada que reordenar    
+    }                                                                  
+
     // Insertar en la cola de la nueva prioridad (ya actualizada en proceso->prioridad)
     t_monitor_queue* cola_nueva = list_get(colas_ready_cmn, proceso->prioridad);
     monitor_queue_push(cola_nueva, proceso);
-
-}    
+}  
 
 t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){ 
 
@@ -193,6 +199,9 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
     proceso->direccion_logica_io = 0;
     proceso->tamanio_io = 0;
     proceso->timestamp_suspension = 0;
+
+    proceso->bloqueo_id_actual = 0; 
+
     return proceso;
 }
 
@@ -446,6 +455,10 @@ void manejar_desconexion_cpu_por_socket(int socket)
     if (fd_interrupt_a_cerrar != -1 && fd_interrupt_a_cerrar != fd_dispatch_a_cerrar) {
         close(fd_interrupt_a_cerrar);
     }
+    
+    if (proceso_en_exec == NULL) {
+        sem_trywait(&sem_cpu_disponible); // ?
+    }    
 
 
     if (proceso_en_exec != NULL) {
@@ -732,6 +745,7 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
         pthread_mutex_unlock(&cpu->mutex);
 
         cambiar_estado(proceso, BLOCK);
+        proceso->bloqueo_id_actual++;
         monitor_list_add(monitor_bloq, proceso);
         iniciar_timer_suspension(proceso);
 

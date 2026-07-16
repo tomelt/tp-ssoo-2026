@@ -45,8 +45,9 @@ void handle_leer_stick(int socket_cliente, t_buffer* buffer, t_log* logger)
 
         t_paquete* respuesta = crear_paquete(LECTURA_ERROR);
 
+        adherir_buffer(respuesta, 0); 
+
         enviar_paquete(respuesta, socket_cliente);
-        eliminar_paquete(respuesta);
         
         return;
     }

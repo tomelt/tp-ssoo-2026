@@ -13,6 +13,7 @@ typedef struct {
 pthread_mutex_t mutex_compactacion = PTHREAD_MUTEX_INITIALIZER;
 sem_t sem_desalojo_compactacion;
 bool compactacion_en_progreso = false;
+pthread_cond_t cond_fin_compactacion = PTHREAD_COND_INITIALIZER;  
 
 char** algoritmos_colas_cmn = NULL; // QUEUES_ALGORITHMS
 uint32_t cantidad_colas_cmn = 0; // cantidad de elementos de QUEUES_ALGORITHMS
@@ -31,20 +32,15 @@ void* hilo_fn_corto_plazo(void* arg){
         sem_wait(&sem_cpu_disponible);
 
         pthread_mutex_lock(&mutex_compactacion);
-        bool esta_compactando = compactacion_en_progreso;
-        pthread_mutex_unlock(&mutex_compactacion);
-
-        if (esta_compactando) {
-            sem_post(&sem_procesos_en_ready);
-            sem_post(&sem_cpu_disponible);
-            usleep(1000);
-            continue;
+        while (compactacion_en_progreso) {
+            pthread_cond_wait(&cond_fin_compactacion, &mutex_compactacion);
         }
+        pthread_mutex_unlock(&mutex_compactacion);
 
         t_cpu* cpu = obtener_cpu_libre();
 
-        if(cpu == NULL){
-            sem_post(&sem_cpu_disponible);
+        if (cpu == NULL) {
+            log_error(loggerScheduler,"no hay CPU libre");
             sem_post(&sem_procesos_en_ready);
             continue;
         }
@@ -69,6 +65,9 @@ void mover_a_exec(t_proceso* proceso, t_cpu* cpu){
 
     pthread_mutex_lock(&cpu->mutex);
     cpu->proceso_actual = proceso;
+    cpu->desalojo_por_prioridad = false;
+    cpu->pid_desalojante = 0;
+    cpu->prioridad_desalojante = 0;
     pthread_mutex_unlock(&cpu->mutex);
 
 

@@ -3,6 +3,7 @@
 void bloquear_proceso_por_io(t_proceso* proceso)
 {
     cambiar_estado(proceso, BLOCK);
+    proceso->bloqueo_id_actual++; 
     monitor_list_add(monitor_bloq, proceso);
     iniciar_timer_suspension(proceso);
 }
@@ -210,6 +211,7 @@ void finalizar_io(t_io* io, t_paquete* paquete)
             return;
         }
     }
+    pthread_mutex_lock(&mutex_salida_de_block);
 
     if (proceso->pcb.estado == BLOCK) {
         pthread_mutex_lock(&monitor_bloq->mutex);
@@ -230,6 +232,8 @@ void finalizar_io(t_io* io, t_paquete* paquete)
         log_info(loggerScheduler, "## (%d) finalizó IO y pasa a SUSP. READY", proceso->pcb.pid);
         intentar_desuspender_procesos();
     }
+
+    pthread_mutex_unlock(&mutex_salida_de_block);
 
     pthread_mutex_lock(&io->mutex);
 
