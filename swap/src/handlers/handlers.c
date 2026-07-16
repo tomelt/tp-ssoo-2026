@@ -60,8 +60,6 @@ void handle_leer_stick(int socket_cliente, t_buffer* buffer, t_log* logger)
 
     enviar_paquete(respuesta, socket_cliente);
 
-    eliminar_paquete(respuesta);
-
     free(datos);
 
     log_info(logger, "## Lectura bloque %d", numeroBloque);

@@ -16,19 +16,26 @@ typedef struct {
 void iniciar_timer_suspension(t_proceso* proceso)
 {
     t_timer_suspension_args* args = malloc(sizeof(t_timer_suspension_args));
-    args->proceso    = proceso;
-    args->bloqueo_id = proceso->bloqueo_id_actual; 
-    
+
+    args->proceso = proceso;
+    args->bloqueo_id = proceso->bloqueo_id_actual;
+
     pthread_t hilo;
-    pthread_create(&hilo, NULL, hilo_timer_suspension, proceso);
+
+    pthread_create(&hilo,NULL,hilo_timer_suspension,args);
+
     pthread_detach(hilo);
 }
 
 void* hilo_timer_suspension(void* arg)
 {
-    t_timer_suspension_args* args = (t_timer_suspension_args*) arg;
-    t_proceso* proceso    = args->proceso;
-    uint32_t   bloqueo_id = args->bloqueo_id;
+
+    t_timer_suspension_args* args =
+        (t_timer_suspension_args*) arg;
+
+    t_proceso* proceso = args->proceso;
+    uint32_t bloqueo_id = args->bloqueo_id;
+
     free(args);
 
     usleep(valoresScheduler.suspensionTimeout * 1000);
@@ -39,22 +46,30 @@ void* hilo_timer_suspension(void* arg)
         proceso->bloqueo_id_actual == bloqueo_id) {
 
         if (pedir_suspension_a_memory(proceso)) {
-
-            monitor_list_remove_element(monitor_bloq, proceso);
+            monitor_list_remove_element(
+                monitor_bloq,
+                proceso
+            );
 
             proceso->timestamp_suspension = time(NULL);
 
             cambiar_estado(proceso, SUSP_BLOCK);
-            monitor_list_add(monitor_susp_block, proceso);
-
-        } else {
-            log_error(loggerScheduler,
-                      "No se pudo suspender el PID %d en Kernel Memory",
-                      proceso->pcb.pid);
+            monitor_list_add(
+                monitor_susp_block,
+                proceso
+            );
+        }
+        else {
+            log_error(
+                loggerScheduler,
+                "No se pudo suspender el PID %d en Kernel Memory",
+                proceso->pcb.pid
+            );
         }
     }
 
     pthread_mutex_unlock(&mutex_salida_de_block);
+
     return NULL;
 }
 
