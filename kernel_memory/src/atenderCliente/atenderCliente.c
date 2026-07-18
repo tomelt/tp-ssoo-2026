@@ -148,7 +148,6 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
 
                 free(ip);
                 free(puerto);
-                eliminar_paquete(paquete);
                 return;
             }
             default: {
