@@ -148,7 +148,7 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
 
                 free(ip);
                 free(puerto);
-                return;
+                break;
             }
             default: {
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
