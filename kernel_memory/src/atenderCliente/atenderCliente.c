@@ -30,7 +30,7 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
         switch(paquete->opcode) {
             case CPU_HANDSHAKE: {
                 uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
-                log_info(logger, "## CPU %d conectada", idCpu);
+                log_info(logger, "## CPU %d Conectada", idCpu);
                 confirmarHandshake(socket_cliente);
                 registrar_cpu(socket_cliente);                    // NUEVO
                 enviar_sticks_existentes_a_cpu(socket_cliente);   // NUEVO

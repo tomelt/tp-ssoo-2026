@@ -43,6 +43,9 @@ void atenderCliente(int socket, t_log* logger)
                     pthread_mutex_lock(&mutex_memoria_fisica);  
                     memcpy((char*)memoria + direccion, datos, tam);
                     pthread_mutex_unlock(&mutex_memoria_fisica);
+                } else {
+                    log_error(logger, "Escritura fuera de limites: dir %u + tam %u > memoria %u",
+                              direccion, tam, tamanio_memoria);
                 }
                 free(datos);
 
@@ -68,6 +71,8 @@ void atenderCliente(int socket, t_log* logger)
                     pthread_mutex_unlock(&mutex_memoria_fisica);
                 } else {
                     memset(resp->buffer->stream, 0, tam);
+                    log_error(logger, "Lectura fuera de limites: dir %u + tam %u > memoria %u",
+                              direccion, tam, tamanio_memoria);
                 }
                 enviar_paquete(resp, socket);
 

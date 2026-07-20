@@ -118,17 +118,42 @@ void mover_a_exit(t_proceso* proceso) {
     mover_a_exit_con_motivo(proceso, "EXIT");
 }
 
+static pthread_mutex_t mutex_liberacion_exit = PTHREAD_MUTEX_INITIALIZER;
+extern configValor valoresScheduler;
+
+static void liberar_procesos_finalizados(void) {
+    uint64_t ahora  = (uint64_t) time(NULL);
+    uint64_t umbral = (valoresScheduler.suspensionTimeout / 1000) + 1;  
+
+    pthread_mutex_lock(&mutex_liberacion_exit);
+    while (!monitor_list_is_empty(monitor_exit)) {
+        t_proceso* p = monitor_list_get(monitor_exit, 0);
+        if (p == NULL || ahora <= p->timestamp_exit + umbral) break;   
+        p = monitor_list_remove(monitor_exit, 0);
+        log_debug(loggerScheduler,
+                  "PCB del proceso finalizado %d liberado (%lu s después de su EXIT)",
+                  p->pcb.pid, (unsigned long)(ahora - p->timestamp_exit));
+        free(p->path_instrucciones);
+        free(p);
+    }
+    pthread_mutex_unlock(&mutex_liberacion_exit);
+}
+
 void mover_a_exit_con_motivo(t_proceso* proceso, char* motivo) 
 { 
     if (proceso == NULL) {
         return;
     }
 
+    liberar_procesos_finalizados();                   
+
     liberar_mutexes_de_proceso(proceso);
 
     cambiar_estado(proceso, EXIT);
 
     pedir_fin_proceso_a_memory(proceso->pcb.pid); 
+
+    proceso->timestamp_exit = (uint64_t) time(NULL);
 
     monitor_list_add(monitor_exit, proceso);
 

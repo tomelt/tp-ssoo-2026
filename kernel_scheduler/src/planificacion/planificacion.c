@@ -82,6 +82,13 @@ void liberar_memoria_planif()
     monitor_list_destroy(monitor_bloq);
     monitor_list_destroy(monitor_susp_block);
     monitor_list_destroy(monitor_susp_ready);
+
+    while(!monitor_list_is_empty(monitor_exit)) {
+        t_proceso* p = monitor_list_remove(monitor_exit, 0);
+        free(p->path_instrucciones);
+        free(p);
+    }
+
     monitor_list_destroy(monitor_exit);
     
     monitor_list_destroy(monitor_cpus);

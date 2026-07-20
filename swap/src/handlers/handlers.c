@@ -28,7 +28,7 @@ void handle_escribir_stick(int socket_cliente, t_buffer* buffer, t_log* logger) 
     adherir_buffer(respuesta, 0);
     enviar_paquete(respuesta, socket_cliente);
 
-    log_info(logger, "## Escritura bloque %d", numeroBloque);
+    log_info(logger, "## Escritura del bloque %d", numeroBloque);
 }
 
 void handle_leer_stick(int socket_cliente, t_buffer* buffer, t_log* logger)

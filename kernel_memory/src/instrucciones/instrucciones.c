@@ -38,7 +38,9 @@ bool crear_proceso(int pid, char* path) {
     }
 
     char* key = string_itoa(pid);
+    pthread_mutex_lock(&mutex_diccionario_instrucciones);
     dictionary_put(instrucciones_por_pid, key, instrucciones);
+    pthread_mutex_unlock(&mutex_diccionario_instrucciones);
     free(key);
 
     return true;

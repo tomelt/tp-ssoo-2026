@@ -80,6 +80,8 @@ typedef struct
     uint32_t bloqueo_id_actual; // cuenta los episodios de BLOCK
 
     uint64_t timestamp_suspension;
+
+    uint64_t timestamp_exit;
 } t_proceso;
 
 /* ===== IO ===== */

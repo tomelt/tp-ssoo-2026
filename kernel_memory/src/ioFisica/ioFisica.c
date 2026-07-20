@@ -2,7 +2,18 @@
 
 extern int socket_scheduler;
 
+static bool bsod_ya_disparado = false;
+static pthread_mutex_t mutex_bsod = PTHREAD_MUTEX_INITIALIZER;
+
 void disparar_bsod(t_log* logger) {
+    pthread_mutex_lock(&mutex_bsod);
+    if (bsod_ya_disparado) {
+        pthread_mutex_unlock(&mutex_bsod);
+        return;
+    }
+    bsod_ya_disparado = true;
+    pthread_mutex_unlock(&mutex_bsod);
+
     log_error(logger, "BSOD: Un Memory Stick se ha desconectado. Memoria corrupta.");
 
     if (socket_scheduler == -1) {

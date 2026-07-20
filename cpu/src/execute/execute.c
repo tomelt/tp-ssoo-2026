@@ -140,12 +140,17 @@ static bool escribir_memoria_fisica(uint32_t pid, uint32_t dir_fisica,
 
 // ---- MOV_IN / MOV_OUT / COPY_MEM ----
 
+static uint32_t tamanio_de_registro(char* nombre) {
+    // AX, BX, CX, DX → 1 byte; EAX/EBX/ECX/EDX, SI, DI → 4 bytes
+    return (strlen(nombre) == 2 && nombre[1] == 'X') ? 1 : 4;
+}
+
 static t_resultado_execute ejecutar_mov_in(t_instruccion* instr, t_registros* r,
                                             t_tabla_segmentos* tabla, uint32_t tam_max_segmento,
                                             uint32_t pid, int socket_memoria, t_log* logger)
 {
     uint32_t dir_fisica;
-    uint32_t tamanio_acceso = 4; // registros de datos son 32 bits (EAX/EBX/ECX/EDX)
+    uint32_t tamanio_acceso = tamanio_de_registro(instr->arg1);
     if (traducir_direccion(r->si, tamanio_acceso, tabla, tam_max_segmento, &dir_fisica) == TRADUCCION_SEG_FAULT) {
         return SEG_FAULT;
     }

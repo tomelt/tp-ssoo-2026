@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>
+#include <pthread.h>
 
 extern void* memoria;
 extern uint32_t tamanio_memoria;
