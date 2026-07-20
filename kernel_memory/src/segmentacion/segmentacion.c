@@ -1,7 +1,4 @@
 #include "segmentacion.h"
-#include <cargarConfig/cargarConfig.h>
-#include <stdlib.h>
-#include <string.h>
 
 t_list* huecos_libres;
 

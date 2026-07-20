@@ -13,7 +13,7 @@ typedef struct
     char* allocationStrategy;
     int instructionDelay;
     int compactionDelay;
-    char* sctriptsBasePath;
+    char* scriptsBasePath;
     char* puertoMemoria;
 } configValor;
 
@@ -25,7 +25,7 @@ int segmentMaxSize();
 char* allocationStrategy();
 int instructionDelay();
 int compactionDelay();
-char* sctriptsBasePath();
+char* scriptsBasePath();
 char* puertoMemoria();
 t_log_level logLevel();
 void copiarConfig();

@@ -17,7 +17,8 @@ void* memoria = NULL;
 uint32_t tamanio_memoria;
 int memory_delay;
 
-//Uso: ./memory_stick [Archivo Config] [Tamaño]
+pthread_mutex_t mutex_memoria_fisica = PTHREAD_MUTEX_INITIALIZER;
+
 int main(int argc, char* argv[]) {
     if (argc < 3) {
         printf("Uso: ./memory_stick [Archivo Config] [Tamaño]\n");
@@ -34,12 +35,9 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    // PRIMERO: ponerse a escuchar (las conexiones entrantes quedan en el backlog)
-    // Esto DEBE ir antes de avisarle a KM dónde escuchamos, porque KM se conecta
-    // apenas recibe el INFO_STICK.
+
     int socket_servidor = iniciar_server(valoresStick.puertoStick);
 
-    // DESPUÉS: conectarse a KM y avisarle dónde estamos escuchando
     int socket_memoria = iniciar_cliente(valoresStick.ipMemoria, valoresStick.puertoMemoria);
     mandarHandshakeMS(socket_memoria, tamanio_memoria);
     resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerMS);
@@ -47,7 +45,6 @@ int main(int argc, char* argv[]) {
 
     enviar_info_stick(socket_memoria, valoresStick.ipPropia, valoresStick.puertoStick);
 
-    // Hilo dedicado a atender pedidos que lleguen por el socket del handshake con KM
     argsCliente* args_km = paqueteHilo(loggerMS, socket_memoria);
     pthread_t hilo_km;
     pthread_create(&hilo_km, NULL, hilo_atender_cliente, (void*)args_km);

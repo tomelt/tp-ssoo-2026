@@ -9,6 +9,7 @@
 #include <gestionSwap/gestionSwap.h>
 #include <ioFisica/ioFisica.h>
 #include <cargarConfig/cargarConfig.h>
+#include <contexto/contexto.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>

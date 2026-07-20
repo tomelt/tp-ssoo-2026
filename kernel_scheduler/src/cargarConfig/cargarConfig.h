@@ -9,7 +9,7 @@
 typedef struct 
 {
     t_log_level log_level;
-    char* planaficationAlgorithm;
+    char* planificationAlgorithm;
     char** queuesAlgorithms; //es un array
     int rrQuantum;
     char* queuePreemption;

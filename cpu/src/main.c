@@ -78,10 +78,10 @@ int main(int argc, char* argv[]) {
         // el timer de quantum de ESTE proceso arranca recién con este dispatch.
         limpiar_interrupcion();
         t_contexto_cpu contexto;
-        pedir_contexto(socket_memoria, pid, &contexto);
+        pedir_contexto(socket_memoria, pid, &contexto, loggerCpu);
         ejecutar_proceso(pid, &contexto, (uint32_t) valoresCpu.segmentMaxSize,
                           socket_memoria, socket_dispatch, socket_interrupt, loggerCpu);
-        destruir_contexto_parcial(&contexto);
+        destruir_contexto_parcial(&contexto, loggerCpu);
     }
     return 0;
 }

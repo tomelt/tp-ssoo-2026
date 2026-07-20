@@ -1,6 +1,4 @@
 #include "atenderCliente.h"
-#include <ioFisica/ioFisica.h>
-#include <administracion/administracion.h>
 
 void* hilo_atender_cliente(void* arg) {
     argsCliente* args = (argsCliente*)arg;

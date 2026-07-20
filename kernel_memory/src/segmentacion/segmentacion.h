@@ -4,11 +4,14 @@
 #include <commons/collections/list.h>
 #include <contexto/contexto.h>
 #include <administracion/administracion.h>
-#include <commons/log.h>
+#include <cargarConfig/cargarConfig.h>
 #include <ioFisica/ioFisica.h>
+#include <commons/log.h>
 #include <unistd.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     uint32_t base;

@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <../../utils/src/utils/paquetes/paquetes.h>
 #include <contexto/contexto.h>
+#include <pthread.h>
 #include <stdbool.h>
 
 void iniciar_instrucciones();

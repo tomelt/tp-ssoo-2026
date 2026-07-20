@@ -39,7 +39,7 @@ char* puertoMemoria(){
 
 void copiarConfig(){
     valoresScheduler.log_level = logLevel();
-    valoresScheduler.planaficationAlgorithm = algoritmoPlanificacion();
+    valoresScheduler.planificationAlgorithm = algoritmoPlanificacion();
     valoresScheduler.queuesAlgorithms = algoritmosDeColas();
     valoresScheduler.rrQuantum = rrQuantum();
     valoresScheduler.queuePreemption = queuePreemption();

@@ -1,12 +1,11 @@
 #include "handlersMemoria.h"
-#include <contexto/contexto.h>
 
 void handle_crear_proceso(t_buffer* buffer, int socket_cliente, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t longitud = buffer_leer_uint32(buffer);
     char* path_relativo = buffer_leer_string(buffer, longitud);
 
-    char* path_absoluto = string_from_format("%s/%s", valoresMemory.sctriptsBasePath, path_relativo);
+    char* path_absoluto = string_from_format("%s/%s", valoresMemory.scriptsBasePath, path_relativo);
 
     bool instrucciones_ok = crear_proceso(pid, path_absoluto);
 
@@ -166,8 +165,6 @@ void handle_lectura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* 
     );
 
     if (!traduccion_ok) {
-        // ¿La traducción falló porque el segmento está suspendido en SWAP?
-        // Entonces leemos directo desde la imagen swapeada y respondemos con los datos.
         void* datos_swap = malloc(tamanio);
         if (datos_swap != NULL &&
             leer_de_swap_suspendido(pid, direccion_logica, tamanio, datos_swap, logger)) {
@@ -179,7 +176,6 @@ void handle_lectura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log* 
             return;
         }
         if (datos_swap != NULL) free(datos_swap);
-        // No estaba en swap (o falló el swap): error genuino, flujo original.
         log_error(
             logger,
             "## PID: %d - Error al traducir lectura lógica. DL: %d - Tamaño: %d",
@@ -245,8 +241,6 @@ void handle_escritura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log
     );
 
         if (!traduccion_ok) {
-        // ¿La traducción falló porque el segmento está suspendido en SWAP?
-        // Entonces escribimos directo sobre la imagen swapeada y respondemos OK.
             if (escribir_en_swap_suspendido(pid, direccion_logica, tamanio, datos_a_escribir, logger)) {
                 free(datos_a_escribir);
                 t_paquete* resp = crear_paquete(ESCRITURA_OK);
@@ -254,7 +248,6 @@ void handle_escritura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log
                 enviar_paquete(resp, socket_cliente);
                 return;
             }
-            // No estaba en swap (o falló el swap): error genuino, flujo original.
             log_error(
                 logger,
                 "## PID: %d - Error al traducir escritura lógica. DL: %d - Tamaño: %d",

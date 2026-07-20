@@ -1,4 +1,6 @@
-#include "./atenderCpu.h"
+#include "atenderCpu.h"
+
+extern pthread_mutex_t mutex_memoria_fisica;
 
 void* hilo_atender_cliente(void* arg) {
     argsCliente* args = (argsCliente*)arg;
@@ -38,7 +40,9 @@ void atenderCliente(int socket, t_log* logger)
                 usleep(memory_delay * 1000);
 
                 if (direccion + tam <= tamanio_memoria) {
+                    pthread_mutex_lock(&mutex_memoria_fisica);  
                     memcpy((char*)memoria + direccion, datos, tam);
+                    pthread_mutex_unlock(&mutex_memoria_fisica);
                 }
                 free(datos);
 
@@ -59,7 +63,9 @@ void atenderCliente(int socket, t_log* logger)
                 t_paquete* resp = crear_paquete(LECTURA_STICK_OK);
                 adherir_buffer(resp, tam);
                 if (direccion + tam <= tamanio_memoria) {
+                    pthread_mutex_lock(&mutex_memoria_fisica);
                     agregar_a_buffer(resp->buffer, (char*)memoria + direccion, tam);
+                    pthread_mutex_unlock(&mutex_memoria_fisica);
                 } else {
                     memset(resp->buffer->stream, 0, tam);
                 }

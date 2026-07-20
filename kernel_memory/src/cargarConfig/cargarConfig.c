@@ -20,7 +20,7 @@ int compactionDelay(){
     return config_get_int_value(memoriaConfig, "COMPACTION_DELAY");
 }
 
-char* sctriptsBasePath(){
+char* scriptsBasePath(){
     return config_get_string_value(memoriaConfig, "SCRIPTS_BASEPATH");
 }
 
@@ -34,6 +34,6 @@ void copiarConfig(){
     valoresMemory.allocationStrategy = allocationStrategy();
     valoresMemory.instructionDelay = instructionDelay();
     valoresMemory.compactionDelay = compactionDelay();
-    valoresMemory.sctriptsBasePath = sctriptsBasePath();
+    valoresMemory.scriptsBasePath = scriptsBasePath();
     valoresMemory.puertoMemoria = puertoMemoria();
 }

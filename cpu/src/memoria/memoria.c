@@ -1,5 +1,7 @@
 #include "memoria.h"
 
+extern configValor valoresCpu;
+
 char* pedir_instruccion(int socket_memoria, uint32_t pid, uint32_t pc, t_log* logger)
 {
     t_paquete* paquete = crear_paquete(PEDIR_INSTRUCCION);
@@ -10,7 +12,7 @@ char* pedir_instruccion(int socket_memoria, uint32_t pid, uint32_t pc, t_log* lo
 
     log_info(logger, "## PID: %u - FETCH - Program Counter: %u", pid, pc);
 
-    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    t_paquete* respuesta = esperar_respuesta_memoria(socket_memoria, valoresCpu.idCpu, logger);
     if (respuesta == NULL) {
         perror("Se perdio la conexion con Kernel Memory al pedir instruccion");
         exit(EXIT_FAILURE);

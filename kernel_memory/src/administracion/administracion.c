@@ -16,7 +16,7 @@ int socket_scheduler = -1;
 void iniciar_estructuras_administracion() {
     sticks_conectados = list_create();
     mapa_swap = dictionary_create(); 
-    cpus_conectadas = list_create();   // NUEVO
+    cpus_conectadas = list_create();  
 }
 
 void registrar_memory_stick(int socket, uint32_t tamanio) {
@@ -26,8 +26,8 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     nuevo_stick->base = tamanio_total_memoria;
     nuevo_stick->limite = tamanio_total_memoria + tamanio;
 
-    nuevo_stick->ip = NULL;        // NUEVO
-    nuevo_stick->puerto = NULL;    // NUEVO
+    nuevo_stick->ip = NULL;       
+    nuevo_stick->puerto = NULL;  
 
     nuevo_stick->socket_datos = -1;
     pthread_mutex_init(&nuevo_stick->mutex_datos, NULL);

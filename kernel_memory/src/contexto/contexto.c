@@ -14,10 +14,8 @@ void crear_contexto(uint32_t pid) {
 
     ctx->pid = pid;
 
-    // inicializar registros en 0
     memset(&(ctx->registros), 0, sizeof(t_registros_cpu));
 
-    // crear tabla de segmentos vacía
     ctx->tabla_segmentos = malloc(sizeof(t_tabla_segmentos));
     ctx->tabla_segmentos->segmentos = list_create();
 
@@ -25,12 +23,10 @@ void crear_contexto(uint32_t pid) {
 
     dictionary_put(contextos, key, ctx);
 
-    free(key); //LIBERAR es por VALGRIND
+    free(key); 
 
     list_add(lista_contextos, ctx);
 }
-
-// ------------------ OBTENER CONTEXTO ------------------
 
 t_contexto_ejecucion* obtener_contexto(uint32_t pid) {
 
@@ -40,8 +36,6 @@ t_contexto_ejecucion* obtener_contexto(uint32_t pid) {
     return ctx;
 }
 
-// ------------------ ACTUALIZAR CONTEXTO ------------------
-
 void actualizar_contexto(t_contexto_ejecucion* nuevo_ctx) {
 
     char* key = string_itoa(nuevo_ctx->pid);
@@ -50,8 +44,6 @@ void actualizar_contexto(t_contexto_ejecucion* nuevo_ctx) {
         viejo->registros = nuevo_ctx->registros;
     free(key);
 }
-
-// ------------------ ELIMINAR CONTEXTO ------------------
 
 void eliminar_contexto(uint32_t pid) {
     char* key = string_itoa(pid);

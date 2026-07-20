@@ -1,13 +1,13 @@
 #include "contexto.h"
 
-void pedir_contexto(int socket_memoria, uint32_t pid, t_contexto_cpu* contexto)
+void pedir_contexto(int socket_memoria, uint32_t pid, t_contexto_cpu* contexto, t_log* logger)
 {
     t_paquete* paquete = crear_paquete(PEDIR_CONTEXTO);
     adherir_buffer(paquete, sizeof(uint32_t));
     buffer_agregar_uint32(paquete->buffer, pid);
     enviar_paquete(paquete, socket_memoria);
 
-    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    t_paquete* respuesta = esperar_respuesta_memoria(socket_memoria, valoresCpu.idCpu, logger);
     if (respuesta == NULL) {
         perror("Se perdio la conexion con Kernel Memory al pedir contexto");
         exit(EXIT_FAILURE);
@@ -66,20 +66,20 @@ void destruir_contexto(t_contexto_cpu* contexto)
     free(contexto);
 }
 
-void destruir_contexto_parcial(t_contexto_cpu* contexto)
+void destruir_contexto_parcial(t_contexto_cpu* contexto, t_log* logger)
 {
     list_destroy_and_destroy_elements(contexto->tabla_segmentos->segmentos, free);
     free(contexto->tabla_segmentos);
 }
 
-void refrescar_tabla_segmentos(int socket_memoria, uint32_t pid, t_contexto_cpu* contexto)
+void refrescar_tabla_segmentos(int socket_memoria, uint32_t pid, t_contexto_cpu* contexto, t_log* logger)
 {
     t_paquete* paquete = crear_paquete(PEDIR_CONTEXTO);
     adherir_buffer(paquete, sizeof(uint32_t));
     buffer_agregar_uint32(paquete->buffer, pid);
     enviar_paquete(paquete, socket_memoria);
 
-    t_paquete* respuesta = recibir_paquete(socket_memoria);
+    t_paquete* respuesta = esperar_respuesta_memoria(socket_memoria, valoresCpu.idCpu, logger);
     if (respuesta == NULL) {
         perror("Se perdio la conexion con Kernel Memory al refrescar tabla de segmentos");
         exit(EXIT_FAILURE);

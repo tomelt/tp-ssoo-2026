@@ -72,3 +72,36 @@ t_stick_cpu* buscar_stick_por_direccion(uint32_t dir_fisica) {
     }
     return NULL;
 }
+
+t_paquete* esperar_respuesta_memoria(int socket_memoria, uint32_t id_cpu, t_log* logger) {
+    while (1) {
+        t_paquete* paquete = recibir_paquete(socket_memoria);
+        
+        if (paquete == NULL) {
+            log_error(logger, "Se perdió la conexión con Kernel Memory");
+            exit(EXIT_FAILURE);
+        }
+
+        if (paquete->opcode == NUEVO_STICK_PARA_CPU) {
+            log_info(logger, "Se agregó un Memory Stick en tiempo de ejecución");
+            
+            uint32_t longitud_ip = buffer_leer_uint32(paquete->buffer);
+            char* ip = buffer_leer_string(paquete->buffer, longitud_ip);
+            uint32_t longitud_puerto = buffer_leer_uint32(paquete->buffer);
+            char* puerto = buffer_leer_string(paquete->buffer, longitud_puerto);
+            uint32_t base = buffer_leer_uint32(paquete->buffer);
+            uint32_t limite = buffer_leer_uint32(paquete->buffer);
+
+            agregar_stick_local(ip, puerto, base, limite, id_cpu, logger);
+
+            free(ip);
+            free(puerto);
+            eliminar_paquete(paquete);
+            
+            continue; 
+        } 
+        else {
+            return paquete;
+        }
+    }
+}

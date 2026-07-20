@@ -28,31 +28,20 @@ int main(int argc, char* argv[]) {
     iniciar_contextos();
     iniciar_instrucciones();
     iniciar_segmentacion();
-    iniciar_estructuras_administracion();
+    iniciar_estructuras_administracion(); //sticks conectados, mapa swap y cpus conectados
 
     int socketServidorMemoria = iniciar_server(valoresMemory.puertoMemoria);
 
     while(1){
         int socket_cliente = esperar_cliente(loggerMemory, "Kernel Memory", socketServidorMemoria);
-        //DEBERIA COMPROBAR O TIRAR UN LOG SI SOCKET_CLIENTE DEVUELVE -1?
-        //TODO HILOS
-        if (socket_cliente == -1) continue;
 
+        if (socket_cliente == -1) continue;
         
         argsCliente* args = paqueteHilo(loggerMemory, socket_cliente);
         pthread_t hiloCliente;
         pthread_create(&hiloCliente, NULL, hilo_atender_cliente, (void*)args);
         pthread_detach(hiloCliente);
     }
-
-    /*
-    
-    En algun lado vamos a tener que liberar estos recursos
-    
-    log_destroy(loggerMemory);
-    config_destroy(memoriaConfig);
-    free(valoresMemory);*/
-
     return 0;
 }
 

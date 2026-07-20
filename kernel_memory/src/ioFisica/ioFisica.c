@@ -36,7 +36,6 @@ bool rw_fisica(uint32_t dir_fisica, uint32_t tamanio, void* buffer_datos, bool e
             return false;
         }
 
-        // NUEVO: validar que exista la conexión de datos KM->stick
         if (stick_destino->socket_datos == -1) {
             log_error(logger, "No hay conexión de datos con el stick [%u, %u)",
                       stick_destino->base, stick_destino->limite);
@@ -60,7 +59,6 @@ bool rw_fisica(uint32_t dir_fisica, uint32_t tamanio, void* buffer_datos, bool e
             buffer_agregar_uint32(paquete->buffer, a_procesar);
         }
 
-        // NUEVO: par pedido-respuesta atómico sobre la conexión de datos
         pthread_mutex_lock(&stick_destino->mutex_datos);
         enviar_paquete(paquete, stick_destino->socket_datos);
         t_paquete* resp = recibir_paquete(stick_destino->socket_datos);

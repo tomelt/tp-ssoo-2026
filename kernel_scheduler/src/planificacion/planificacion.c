@@ -209,19 +209,19 @@ t_proceso *crear_proceso(uint32_t prioridad, char *path_instrucciones){
 
 void cargar_algoritmo_planificacion(){
 
-    if (strcmp(valoresScheduler.planaficationAlgorithm, "FIFO") == 0){
+    if (strcmp(valoresScheduler.planificationAlgorithm, "FIFO") == 0){
         algoritmo_actual = FIFO;
 
-    }else if (strcmp(valoresScheduler.planaficationAlgorithm, "RR") == 0){
+    }else if (strcmp(valoresScheduler.planificationAlgorithm, "RR") == 0){
         algoritmo_actual = RR;
         quantum_ms = valoresScheduler.rrQuantum;
 
         log_info(loggerScheduler,
         "Algoritmo de planificación: %s - Quantum: %u ms",
-        valoresScheduler.planaficationAlgorithm,
+        valoresScheduler.planificationAlgorithm,
         quantum_ms);
 
-    }else if (strcmp(valoresScheduler.planaficationAlgorithm, "CMN") == 0){ 
+    }else if (strcmp(valoresScheduler.planificationAlgorithm, "CMN") == 0){ 
         algoritmo_actual = CMN;
 
         quantum_ms = valoresScheduler.rrQuantum;

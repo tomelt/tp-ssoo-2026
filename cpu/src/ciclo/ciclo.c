@@ -1,10 +1,5 @@
 #include "ciclo.h"
-#include "../decode/decode.h"
-#include "../execute/execute.h"
-#include "../syscall/syscall.h"
-#include "../memoria/memoria.h"
-#include "../interrupciones/interrupciones.h"
-#include <stdlib.h>
+
 
 void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_segmento,
                        int socket_memoria, int socket_dispatch, int socket_interrupt, t_log* logger)
@@ -50,6 +45,7 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
                 eliminar_paquete(respuesta);
                 return;
             }
+            /*
             if (memoria_error) {
                 log_warning(logger,
                             "PID: %u - La syscall de memoria falló, pero el proceso continúa",
@@ -57,8 +53,18 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
                 eliminar_paquete(respuesta);
                 continue;
             }
+            */
+            if (memoria_error) {
+                log_error(logger, "PID: %u - La syscall de memoria falló, terminando proceso.", pid);
+                t_paquete* paquete = crear_paquete(SEG_FAULT_OP);
+                adherir_buffer(paquete, sizeof(uint32_t));
+                buffer_agregar_uint32(paquete->buffer, pid);
+                enviar_paquete(paquete, socket_dispatch);
+                eliminar_paquete(respuesta);
+                return; 
+            }
             if (memoria_ok && (tipo_instr == OP_MEM_ALLOC || tipo_instr == OP_MEM_FREE)) {
-                refrescar_tabla_segmentos(socket_memoria, pid, contexto);
+                refrescar_tabla_segmentos(socket_memoria, pid, contexto, logger);
             }
             eliminar_paquete(respuesta);
             continue;
