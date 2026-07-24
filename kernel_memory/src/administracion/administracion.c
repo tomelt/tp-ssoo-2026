@@ -22,20 +22,26 @@ void iniciar_estructuras_administracion() {
 void registrar_memory_stick(int socket, uint32_t tamanio) {
     t_mem_stick* nuevo_stick = malloc(sizeof(t_mem_stick));
     nuevo_stick->socket = socket;
-    
-    nuevo_stick->base = tamanio_total_memoria;
-    nuevo_stick->limite = tamanio_total_memoria + tamanio;
 
-    nuevo_stick->ip = NULL;       
-    nuevo_stick->puerto = NULL;  
-
+    nuevo_stick->ip = NULL;
+    nuevo_stick->puerto = NULL;
     nuevo_stick->socket_datos = -1;
     pthread_mutex_init(&nuevo_stick->mutex_datos, NULL);
-    
-    list_add(sticks_conectados, nuevo_stick);
+
+    t_hueco* h = malloc(sizeof(t_hueco));  
+
+    pthread_mutex_lock(&mutex_huecos);
+    nuevo_stick->base = tamanio_total_memoria;
+    nuevo_stick->limite = tamanio_total_memoria + tamanio;
     tamanio_total_memoria += tamanio;
 
-    agregar_hueco_libre(nuevo_stick->base, nuevo_stick->limite);
+    h->base = nuevo_stick->base;
+    h->limite = nuevo_stick->limite;
+    list_add(huecos_libres, h);
+    consolidar_huecos();
+    pthread_mutex_unlock(&mutex_huecos);
+
+    list_add(sticks_conectados, nuevo_stick);
 }
 
 void inicializar_bitmap_swap(uint32_t block_size, uint32_t swap_size) {

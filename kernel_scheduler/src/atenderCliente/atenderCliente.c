@@ -63,13 +63,6 @@ void atenderClienteScheduler(int socket, t_log* logger) {
             case IO_FIN:
                 paquete_io(paquete, socket, logger);
                 break;
-
-                
-            // BSOD
-            case MEMORIA_CORRUPTA: 
-                finalizar_todos_los_procesos_por_bsod(); 
-                break; 
-
             default:
                 log_warning(logger, "Opcode desconocido: %d", paquete->opcode);
                 break;

@@ -1,6 +1,7 @@
 #include "segmentacion.h"
 
 t_list* huecos_libres;
+pthread_mutex_t mutex_huecos = PTHREAD_MUTEX_INITIALIZER;
 
 void iniciar_segmentacion() {
     huecos_libres = list_create();
@@ -10,8 +11,11 @@ void agregar_hueco_libre(uint32_t base, uint32_t limite) {
     t_hueco* h = malloc(sizeof(t_hueco));
     h->base = base;
     h->limite = limite;
+    
+    pthread_mutex_lock(&mutex_huecos);
     list_add(huecos_libres, h);
     consolidar_huecos();
+    pthread_mutex_unlock(&mutex_huecos);
 }
 
 static bool comparar_por_base(void* a, void* b) {
@@ -34,7 +38,7 @@ void consolidar_huecos() {
     }
 }
 
-t_hueco* buscar_hueco(uint32_t tamanio_requerido) {
+static t_hueco* buscar_hueco(uint32_t tamanio_requerido) {
     t_hueco* hueco_elegido = NULL;
     int max_diff = -1;
     int min_diff = 9999999;
@@ -60,12 +64,27 @@ t_hueco* buscar_hueco(uint32_t tamanio_requerido) {
     return hueco_elegido;
 }
 
+bool asignar_hueco(uint32_t tamanio, uint32_t* base_asignada) {
+    pthread_mutex_lock(&mutex_huecos);
+    t_hueco* h = buscar_hueco(tamanio);
+    if (h == NULL) { pthread_mutex_unlock(&mutex_huecos); return false; }
+    *base_asignada = h->base;
+    h->base += tamanio;
+    if (h->base == h->limite) { list_remove_element(huecos_libres, h); free(h); }
+    pthread_mutex_unlock(&mutex_huecos);
+    return true;
+}
+
 uint32_t espacio_libre_total() {
     uint32_t total = 0;
+    
+    pthread_mutex_lock(&mutex_huecos);
     for (int i = 0; i < list_size(huecos_libres); i++) {
         t_hueco* h = list_get(huecos_libres, i);
         total += (h->limite - h->base);
     }
+    pthread_mutex_unlock(&mutex_huecos);
+
     return total;
 }
 
@@ -113,10 +132,15 @@ void ejecutar_compactacion(t_log* logger) {
     free(buffer_memoria);
     list_destroy(todos_los_segmentos);
     
+    pthread_mutex_lock(&mutex_huecos);
     list_clean_and_destroy_elements(huecos_libres, free);
     if (offset_escritura < tamanio_total_memoria) {
-        agregar_hueco_libre(offset_escritura, tamanio_total_memoria);
+        t_hueco* h = malloc(sizeof(t_hueco));
+        h->base = offset_escritura;
+        h->limite = tamanio_total_memoria;
+        list_add(huecos_libres, h);
     }
+    pthread_mutex_unlock(&mutex_huecos);
     
     log_info(logger, "## Fin de compactación");
 }

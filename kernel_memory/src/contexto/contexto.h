@@ -9,6 +9,8 @@
 #include <commons/string.h>
 #include <commons/collections/dictionary.h>
 #include <segmentacion/segmentacion.h>
+#include <pthread.h>
+
 
 typedef struct {
     uint32_t pc;        // Program Counter, indica la próxima instrucción a ejecuta 
@@ -39,6 +41,8 @@ typedef struct {
     t_registros_cpu registros;
     t_tabla_segmentos* tabla_segmentos;
 } t_contexto_ejecucion;
+
+extern pthread_mutex_t mutex_contextos;
 
 void iniciar_contextos();
 void crear_contexto(uint32_t);

@@ -148,7 +148,7 @@ void inicializar_ios();
 // void iniciar_mutex_planif();
 
 /* ===== LIBERACION ===== */
-void liberar_memoria_planif();
+//void liberar_memoria_planif();
 void liberar_semaforos_planif();
 // void liberar_hilos_planif();
 // void liberar_mutex_planif();

@@ -292,51 +292,6 @@ void handle_escritura_memoria_logica(int socket_cliente, t_buffer* buffer, t_log
     free(datos_a_escribir);
 }
 
-void handle_lectura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
-    uint32_t pid = buffer_leer_uint32(buffer);
-    uint32_t dir_fisica = buffer_leer_uint32(buffer);
-    uint32_t tamanio = buffer_leer_uint32(buffer);
-
-    void* datos_leidos = malloc(tamanio);
-    bool ok = rw_fisica(dir_fisica, tamanio, datos_leidos, false, logger);
-
-    if (ok) {
-        log_info(logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d", pid, dir_fisica, tamanio);
-        t_paquete* resp = crear_paquete(LECTURA_OK);
-        adherir_buffer(resp, tamanio);
-        agregar_a_buffer(resp->buffer, datos_leidos, tamanio);
-        enviar_paquete(resp, socket_cliente);
-    } else {
-        t_paquete* resp = crear_paquete(LECTURA_ERROR);
-        adherir_buffer(resp, 0);
-        enviar_paquete(resp, socket_cliente);
-    }
-    free(datos_leidos);
-}
-
-void handle_escritura_memoria(int socket_cliente, t_buffer* buffer, t_log* logger) {
-    uint32_t pid = buffer_leer_uint32(buffer);
-    uint32_t dir_fisica = buffer_leer_uint32(buffer);
-    uint32_t tamanio = buffer_leer_uint32(buffer);
-    
-    void* datos_a_escribir = malloc(tamanio);
-    leer_de_buffer(buffer, datos_a_escribir, tamanio);
-
-    bool ok = rw_fisica(dir_fisica, tamanio, datos_a_escribir, true, logger);
-
-    if (ok) {
-        log_info(logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d", pid, dir_fisica, tamanio);
-        t_paquete* resp = crear_paquete(ESCRITURA_OK);
-        adherir_buffer(resp, 0);
-        enviar_paquete(resp, socket_cliente);
-    } else {
-        t_paquete* resp = crear_paquete(ESCRITURA_ERROR);
-        adherir_buffer(resp, 0);
-        enviar_paquete(resp, socket_cliente);
-    }
-    free(datos_a_escribir);
-}
-
 void handle_crear_segmento(int socket_cliente, t_buffer* buffer, t_log* logger) {
     uint32_t pid = buffer_leer_uint32(buffer);
     uint32_t id_segmento = buffer_leer_uint32(buffer);
@@ -356,23 +311,15 @@ void handle_crear_segmento(int socket_cliente, t_buffer* buffer, t_log* logger) 
         return;
     } 
 
-    t_hueco* hueco = buscar_hueco(tamanio);
+    uint32_t base_asignada;
 
-    if (hueco != NULL) {
+    if (asignar_hueco(tamanio, &base_asignada)) {
         t_segmento* nuevo_seg = malloc(sizeof(t_segmento));
         nuevo_seg->id = id_segmento;
-        nuevo_seg->base = hueco->base;
-        nuevo_seg->limite = hueco->base + tamanio;
-        
+        nuevo_seg->base = base_asignada;
+        nuevo_seg->limite = base_asignada + tamanio;
         list_add(ctx->tabla_segmentos->segmentos, nuevo_seg);
-        
         log_info(logger, "## PID: %d - Segmento Creado %d - Tamaño: %d", pid, id_segmento, tamanio);
-
-        hueco->base += tamanio;
-        if (hueco->base == hueco->limite) {
-            list_remove_element(huecos_libres, hueco);
-            free(hueco);
-        }
 
         t_paquete* resp = crear_paquete(SEGMENTO_CREADO_OK);
         adherir_buffer(resp, 0);

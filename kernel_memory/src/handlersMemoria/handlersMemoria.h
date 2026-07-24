@@ -20,8 +20,6 @@ void handle_pedir_instruccion(int, t_buffer*, t_log*);
 void handle_pedir_contexto(int, t_buffer*, t_log*);
 void handle_actualizar_contexto(t_buffer*);
 void handle_memoria_libre(int);
-void handle_lectura_memoria(int, t_buffer*, t_log*);
-void handle_escritura_memoria(int, t_buffer*, t_log*);
 void handle_lectura_memoria_logica(int, t_buffer*, t_log*);
 void handle_escritura_memoria_logica(int, t_buffer*, t_log*);
 void handle_crear_segmento(int, t_buffer*, t_log*);

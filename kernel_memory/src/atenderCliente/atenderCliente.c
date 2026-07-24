@@ -32,8 +32,8 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                 uint32_t idCpu = buffer_leer_uint32(paquete->buffer);
                 log_info(logger, "## CPU %d Conectada", idCpu);
                 confirmarHandshake(socket_cliente);
-                registrar_cpu(socket_cliente);                    // NUEVO
-                enviar_sticks_existentes_a_cpu(socket_cliente);   // NUEVO
+                registrar_cpu(socket_cliente);                   
+                enviar_sticks_existentes_a_cpu(socket_cliente);   
                 break;
             }
             case KS_HANDSHAKE: {
@@ -88,14 +88,6 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
             }
             case PEDIR_ESPACIO_LIBRE: {
                 handle_memoria_libre(socket_cliente);
-                break;
-            }
-            case LEER_MEMORIA: {
-                handle_lectura_memoria(socket_cliente, paquete->buffer, logger);
-                break;
-            }
-            case ESCRIBIR_MEMORIA: {
-                handle_escritura_memoria(socket_cliente, paquete->buffer, logger);
                 break;
             }
             case LEER_MEMORIA_LOGICA: {

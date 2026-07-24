@@ -44,6 +44,9 @@ static void liberar_info_segmento_swap(t_segmento_swap* info) {
     free(info);
 }
 
+static bool leer_bloque_swap(uint32_t num_bloque, void* destino, uint32_t size_util, t_log* logger);
+static bool escribir_bloque_swap(uint32_t num_bloque, void* origen, uint32_t size_util, t_log* logger);
+
 bool suspender_proceso(uint32_t pid, t_log* logger) {
     t_contexto_ejecucion* ctx = obtener_contexto(pid);
 
@@ -136,41 +139,21 @@ bool suspender_proceso(uint32_t pid, t_log* logger) {
         for (int b = 0; b < list_size(bloques); b++) {
             uint32_t* num_bloque = list_get(bloques, b);
             uint32_t offset_buffer = b * tamanio_bloque_swap;
-
             uint32_t size_escribir =
                 (offset_buffer + tamanio_bloque_swap <= tamanio_seg)
                     ? tamanio_bloque_swap
                     : (tamanio_seg - offset_buffer);
 
-            t_paquete* paquete_swap = crear_paquete(ESCRIBIR_STICK);
-            adherir_buffer(paquete_swap, sizeof(uint32_t) + size_escribir);
-
-            buffer_agregar_uint32(paquete_swap->buffer, *num_bloque);
-            agregar_a_buffer(paquete_swap->buffer,
-                              (char*) buffer_seg + offset_buffer,
-                              size_escribir);
-
-            enviar_paquete(paquete_swap, socket_swap);
-
-            t_paquete* resp_swap = recibir_paquete(socket_swap);
-
-            if (resp_swap == NULL || resp_swap->opcode != ESCRITURA_STICK_OK) {
+            if (!escribir_bloque_swap(*num_bloque,
+                                      (char*) buffer_seg + offset_buffer,
+                                      size_escribir, logger)) {
                 log_error(logger,
                           "Error escribiendo bloque %d en SWAP para PID %d - Segmento %d",
-                          *num_bloque,
-                          pid,
-                          seg->id);
-
-                if (resp_swap != NULL) {
-                    eliminar_paquete(resp_swap);
-                }
-
+                          *num_bloque, pid, seg->id);
                 free(buffer_seg);
                 liberar_bloques_swap(bloques);
                 return false;
             }
-
-            eliminar_paquete(resp_swap);
         }
 
         free(buffer_seg);
@@ -241,22 +224,14 @@ bool des_suspender_proceso(uint32_t pid, t_log* logger) {
         }
 
         uint32_t tamanio_seg = info_swap->tamanio_original;
-        t_hueco* hueco = buscar_hueco(tamanio_seg);
+        uint32_t nueva_base;
 
-        if (hueco == NULL) {
+        if (!asignar_hueco(tamanio_seg, &nueva_base)) {
             log_info(logger,
                      "No hay hueco contiguo para des-suspender PID %d - Segmento %d - Tamaño: %d",
                      pid, seg->id, tamanio_seg);
             fallo = true;
             break;
-        }
-
-        uint32_t nueva_base = hueco->base;
-        hueco->base += tamanio_seg;
-
-        if (hueco->base == hueco->limite) {
-            list_remove_element(huecos_libres, hueco);
-            free(hueco);
         }
 
         bases[i] = nueva_base;
@@ -294,28 +269,15 @@ bool des_suspender_proceso(uint32_t pid, t_log* logger) {
                     ? tamanio_bloque_swap
                     : (tamanio_seg - offset_buffer);
 
-            t_paquete* paquete_swap = crear_paquete(LEER_STICK);
-            adherir_buffer(paquete_swap, sizeof(uint32_t));
-            buffer_agregar_uint32(paquete_swap->buffer, *num_bloque);
-            enviar_paquete(paquete_swap, socket_swap);
-
-            t_paquete* resp_swap = recibir_paquete(socket_swap);
-
-            if (resp_swap == NULL || resp_swap->opcode != LECTURA_STICK_OK) {
+            if (!leer_bloque_swap(*num_bloque,
+                                  (char*) buffer_seg + offset_buffer,
+                                  size_leer, logger)) {
                 log_error(logger,
-                          "Error leyendo bloque %d de SWAP para PID %d - Segmento %d",
-                          *num_bloque, pid,
-                          ((t_segmento*) list_get(ctx->tabla_segmentos->segmentos, i))->id);
-
-                if (resp_swap != NULL) {
-                    eliminar_paquete(resp_swap);
-                }
+                          "Error leyendo bloque %d de SWAP para PID %d",
+                          *num_bloque, pid);
                 fallo = true;
                 break;
             }
-
-            leer_de_buffer(resp_swap->buffer, (char*) buffer_seg + offset_buffer, size_leer);
-            eliminar_paquete(resp_swap);
         }
     }
 

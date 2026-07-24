@@ -19,8 +19,8 @@ typedef struct {
     uint32_t limite;
     char* ip;
     char* puerto;
-    int socket_datos;               // NUEVO: conexión KM→stick para rw_fisica
-    pthread_mutex_t mutex_datos;    // NUEVO: serializa send+recv sobre socket_datos
+    int socket_datos;             
+    pthread_mutex_t mutex_datos;   
 } t_mem_stick;
 
 extern t_list* sticks_conectados;
