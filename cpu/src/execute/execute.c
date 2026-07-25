@@ -173,7 +173,7 @@ static t_resultado_execute ejecutar_mov_out(t_instruccion* instr, t_registros* r
                                              uint32_t pid, int socket_memoria, t_log* logger)
 {
     uint32_t dir_fisica;
-    uint32_t tamanio_acceso = 4;
+    uint32_t tamanio_acceso = tamanio_de_registro(instr->arg1);
     if (traducir_direccion(r->di, tamanio_acceso, tabla, tam_max_segmento, &dir_fisica) == TRADUCCION_SEG_FAULT) {
         return SEG_FAULT;
     }

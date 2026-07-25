@@ -60,11 +60,15 @@ void eliminar_contexto(uint32_t pid) {
     
     pthread_mutex_lock(&mutex_contextos);
     t_contexto_ejecucion* ctx = dictionary_remove(contextos, key);
-    if (ctx != NULL) list_remove_element(lista_contextos, ctx);
+    if (ctx != NULL) {
+        list_remove_element(lista_contextos, ctx);
+    }
     pthread_mutex_unlock(&mutex_contextos);  
     
     free(key);
-    list_remove_element(lista_contextos, ctx);
+    
+    if (ctx == NULL) return; 
+    
     list_destroy_and_destroy_elements(
         ctx->tabla_segmentos->segmentos,
         free

@@ -19,7 +19,7 @@ static void* hilo_interrupciones(void* arg) {
         t_paquete* paquete = recibir_paquete(socket);
         if (paquete == NULL) {
             log_error(logger, "Se perdió la conexión de interrupciones con Kernel Scheduler");
-            return NULL;
+            exit(EXIT_FAILURE);
         }
 
         pthread_mutex_lock(&mutex_interrupcion);
