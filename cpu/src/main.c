@@ -71,6 +71,13 @@ int main(int argc, char* argv[]) {
             log_error(loggerCpu, "Se desconectó Kernel Scheduler");
             break;
         }
+        if (dispatch->opcode != DISPATCH_PROCESO) {
+            log_error(loggerCpu,
+                      "Se esperaba DISPATCH_PROCESO y llegó opcode %d - paquete descartado",
+                      dispatch->opcode);
+            eliminar_paquete(dispatch);
+            continue;
+        }
         uint32_t pid = buffer_leer_uint32(dispatch->buffer);
         buffer_leer_uint32(dispatch->buffer); // PC del dispatch: no se usa, el contexto manda
         eliminar_paquete(dispatch);

@@ -41,6 +41,13 @@ void ejecutar_proceso(uint32_t pid, t_contexto_cpu* contexto, uint32_t tam_max_s
             bool memoria_error =
                 opcode_respuesta == MEM_ALLOC_ERROR ||
                 opcode_respuesta == MEM_FREE_ERROR;
+            if (opcode_respuesta == DISPATCH_PROCESO) {
+                log_error(logger,
+                          "PID: %u - Llegó un DISPATCH durante la espera de respuesta de syscall (reordenamiento) - se abandona la ejecución",
+                          pid);
+                eliminar_paquete(respuesta);
+                return;
+            }
             if (mutex_bloqueado) {
                 eliminar_paquete(respuesta);
                 return;

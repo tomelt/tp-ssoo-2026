@@ -644,7 +644,6 @@ static void finalizar_proceso_por_error_mutex(t_cpu* cpu, char* nombre_mutex, ch
 {
     pthread_mutex_lock(&cpu->mutex);
     t_proceso* proceso = cpu->proceso_actual;
-    cpu->proceso_actual = NULL;
     pthread_mutex_unlock(&cpu->mutex);
 
     if (proceso == NULL) {
@@ -672,6 +671,10 @@ static void finalizar_proceso_por_error_mutex(t_cpu* cpu, char* nombre_mutex, ch
     t_paquete* respuesta = crear_paquete(MUTEX_BLOQUEADO);
     adherir_buffer(respuesta, 0);
     enviar_paquete(respuesta, cpu->fd_dispatch);
+
+    pthread_mutex_lock(&cpu->mutex);
+    cpu->proceso_actual = NULL;
+    pthread_mutex_unlock(&cpu->mutex);
 
     sem_post(&sem_cpu_disponible);
 }
@@ -739,12 +742,6 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
         }
 
         pthread_mutex_unlock(&m->mutex);
-
-        // Sacar de la CPU antes de cambiar estado
-        pthread_mutex_lock(&cpu->mutex);
-        cpu->proceso_actual = NULL;
-        pthread_mutex_unlock(&cpu->mutex);
-
         cambiar_estado(proceso, BLOCK);
         proceso->bloqueo_id_actual++;
         monitor_list_add(monitor_bloq, proceso);
@@ -757,6 +754,11 @@ void mutex_lock(char* nombre, t_cpu* cpu) {
         t_paquete* respuesta = crear_paquete(MUTEX_BLOQUEADO);
         adherir_buffer(respuesta, 0);
         enviar_paquete(respuesta, cpu->fd_dispatch);
+
+        pthread_mutex_lock(&cpu->mutex);
+        cpu->proceso_actual = NULL;
+        pthread_mutex_unlock(&cpu->mutex);
+
 
         sem_post(&sem_cpu_disponible); // la CPU quedó libre
     }

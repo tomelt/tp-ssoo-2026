@@ -72,6 +72,11 @@ void buffer_agregar_string(t_buffer* buffer, char* string) {
 /* FUNCIONES DE LEER BUFFER */
 
 void leer_de_buffer(t_buffer* buffer, void* data, unsigned int size) {
+    if (buffer == NULL || buffer->stream == NULL || buffer->offset + size > buffer->size) {
+        fprintf(stderr, "[paquetes] leer_de_buffer: lectura invalida (stream NULL o fuera de rango) - se devuelven 0s\n");
+        memset(data, 0, size);
+        return;
+    }
     memcpy(data, buffer->stream + buffer->offset, size);
     buffer->offset += size;
 }
