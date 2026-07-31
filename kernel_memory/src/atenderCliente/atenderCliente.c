@@ -19,6 +19,9 @@ void atenderClienteMemoria(int socket_cliente, t_log* logger){
                         "Se desconectó un Memory Stick. Se notifica MEMORIA_CORRUPTA al Kernel Scheduler.");
 
                 disparar_bsod(logger);
+            } else if (socket_cliente == socket_scheduler) {
+                log_error(logger, "Kernel Scheduler desconectado. Finalizando Kernel Memory.");
+                exit(EXIT_FAILURE);
             } else {
                 log_warning(logger, "Cliente desconectado");
             }

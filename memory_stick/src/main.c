@@ -16,6 +16,8 @@ configValor valoresStick;
 void* memoria = NULL;
 uint32_t tamanio_memoria;
 int memory_delay;
+extern int socket_km_registro;
+
 
 pthread_mutex_t mutex_memoria_fisica = PTHREAD_MUTEX_INITIALIZER;
 
@@ -39,6 +41,7 @@ int main(int argc, char* argv[]) {
     int socket_servidor = iniciar_server(valoresStick.puertoStick);
 
     int socket_memoria = iniciar_cliente(valoresStick.ipMemoria, valoresStick.puertoMemoria);
+    socket_km_registro = socket_memoria; 
     mandarHandshakeMS(socket_memoria, tamanio_memoria);
     resultadoHandshake(socket_memoria, "KERNEL MEMORY", loggerMS);
     log_info(loggerMS, "## Conectado a Kernel Memory");

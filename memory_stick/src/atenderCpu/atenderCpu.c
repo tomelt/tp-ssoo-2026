@@ -1,6 +1,7 @@
 #include "atenderCpu.h"
 
 extern pthread_mutex_t mutex_memoria_fisica;
+extern int socket_km_registro;
 
 void* hilo_atender_cliente(void* arg) {
     argsCliente* args = (argsCliente*)arg;
@@ -19,6 +20,10 @@ void atenderCliente(int socket, t_log* logger)
         t_paquete* paquete = recibir_paquete(socket);
 
         if (paquete == NULL) {
+            if (socket == socket_km_registro) {
+                log_error(logger, "Kernel Memory se desconectó. Finalizando Memory Stick.");
+                exit(EXIT_FAILURE);
+            }
             log_warning(logger, "Cliente desconectado");
             return;
         }
