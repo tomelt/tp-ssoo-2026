@@ -16,8 +16,7 @@ configValor valoresStick;
 void* memoria = NULL;
 uint32_t tamanio_memoria;
 int memory_delay;
-extern int socket_km_registro;
-
+int socket_km_registro = -1;
 
 pthread_mutex_t mutex_memoria_fisica = PTHREAD_MUTEX_INITIALIZER;
 

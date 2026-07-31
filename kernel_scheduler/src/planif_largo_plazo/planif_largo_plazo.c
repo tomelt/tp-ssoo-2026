@@ -169,6 +169,8 @@ static void mover_a_exit_por_bsod_sin_memory(t_proceso* proceso)
         return;
     }
 
+    pedir_fin_proceso_a_memory(proceso->pcb.pid);
+    
     cambiar_estado(proceso, EXIT);
 
     log_info(loggerScheduler,
